@@ -683,6 +683,24 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	[notesTableView selectRowAndScroll:0];
 	SelfTestSpin(0.5);
 	SelfTestLog(@"counts: search field hidden and shown with another note selected -> %@", [self _selfTestCountsPlacement]);
+	//hiding and showing nv27 (its global shortcut), with the counts updated while it's hidden
+	for (NSUInteger i = 0; i < 3; i++) {
+		[NSApp activateIgnoringOtherApps:YES];
+		[window makeKeyAndOrderFront:nil];
+		SelfTestSpin(0.3);
+		[self toggleNVActivation:nil];
+		SelfTestSpin(0.5);
+		BOOL wasHidden = [NSApp isHidden];
+		[notesTableView selectRowAndScroll:(i % 2) ? 0 : 1];
+		[self updateWordCount:YES];
+		SelfTestSpin(0.3);
+		[self toggleNVActivation:nil];
+		SelfTestSpin(0.8);
+		SelfTestLog(@"counts: nv27 %@ and shown again (%@) -> %@", wasHidden ? @"hidden" : @"NOT hidden", [NSApp isHidden] ? @"still hidden" : @"visible",
+					[self _selfTestCountsPlacement]);
+	}
+	[notesTableView selectRowAndScroll:0];
+	SelfTestSpin(0.3);
 	[window display];
 	PrintSnapshotOfWindow(window, @"counts-after-resizes");
 	[self hideCounts:nil];
