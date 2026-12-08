@@ -688,7 +688,8 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 		[NSApp activateIgnoringOtherApps:YES];
 		[window makeKeyAndOrderFront:nil];
 		SelfTestSpin(0.3);
-		[self toggleNVActivation:nil];
+		//the shortcut hides nv27 only while it's the active app, which it may not be on a test machine
+		[NSApp hide:nil];
 		SelfTestSpin(0.5);
 		BOOL wasHidden = [NSApp isHidden];
 		[notesTableView selectRowAndScroll:(i % 2) ? 0 : 1];
