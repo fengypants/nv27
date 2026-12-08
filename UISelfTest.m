@@ -578,6 +578,13 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 			[tokens isKindOfClass:[NSArray class]] && [tokens count] == 1 ? @"" : @"s", NSWidth([wordCounter frame]), wordTitle, characterTitle];
 }
 
+- (NSString*)_selfTestCountsPlacement {
+	NSView *superview = [wordCounter superview];
+	return [NSString stringWithFormat:@"\"%@\" ends %.0f from the right of the %.0f-wide field view (label x %.0f to %.0f); field %.0f to %.0f",
+			[wordCounter stringValue], NSMaxX([superview bounds]) - NSMaxX([wordCounter frame]), NSWidth([superview bounds]),
+			NSMinX([wordCounter frame]), NSMaxX([wordCounter frame]), NSMinX([field frame]), NSMaxX([field frame])];
+}
+
 - (void)_selfTestCounts {
 	selfTestStage = "word and character counts";
 	const unsigned short kKeyCode = 40;
@@ -648,6 +655,37 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	[wordCounter mouseDown:nil];
 	SelfTestSpin(0.2);
 	SelfTestLog(@"counts: shift-cmd-K, then a click on the label -> %@", [self _selfTestCountsDescription]);
+	
+	//the counts stay at the search field's right end through window resizes and hiding the field, with the counts
+	//updated in between (before the window's layout has caught up)
+	[self toggleWordCount:nil];
+	[self toggleCharacterCount:nil];
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:textView];
+	SelfTestSpin(0.3);
+	NSRect windowFrame = [window frame];
+	const CGFloat widthChanges[] = { -250.0, 0.0, -120.0, 180.0, 0.0 };
+	for (NSUInteger i = 0; i < sizeof(widthChanges) / sizeof(CGFloat); i++) {
+		NSRect resized = windowFrame;
+		resized.size.width += widthChanges[i];
+		[window setFrame:resized display:NO];
+		[textView setSelectedRange:NSMakeRange(0, 6)];
+		[textView setSelectedRange:NSMakeRange(0, 0)];
+		[[window contentView] layoutSubtreeIfNeeded];
+		SelfTestSpin(0.3);
+		SelfTestLog(@"counts: window %+.0f wide -> %@", widthChanges[i], [self _selfTestCountsPlacement]);
+	}
+	[self setDualFieldIsVisible:NO];
+	SelfTestSpin(0.3);
+	[notesTableView selectRowAndScroll:1];
+	SelfTestSpin(0.3);
+	[self setDualFieldIsVisible:YES];
+	[notesTableView selectRowAndScroll:0];
+	SelfTestSpin(0.5);
+	SelfTestLog(@"counts: search field hidden and shown with another note selected -> %@", [self _selfTestCountsPlacement]);
+	[window display];
+	PrintSnapshotOfWindow(window, @"counts-after-resizes");
+	[self hideCounts:nil];
 	
 	if (!savedWordsHidden) [self toggleWordCount:nil];
 	if (savedCharacters) [self toggleCharacterCount:nil];

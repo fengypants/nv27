@@ -212,6 +212,7 @@ void outletObjectAwoke(id sender);
 - (IBAction)toggleCharacterCount:(id)sender;
 - (IBAction)hideCounts:(id)sender;
 - (BOOL)countsAreShown;
+- (void)placeCounts;
 - (void)popWordCount:(BOOL)showIt;
 - (void)popPreview:(BOOL)showIt;
 - (IBAction)previewNoteWithMarked:(id)sender;

@@ -2563,6 +2563,7 @@ terminateApp:
 	CGFloat height = [dualFieldItem minSize].height;
 	[dualFieldItem setMinSize:NSMakeSize(width, height)];
 	[dualFieldItem setMaxSize:NSMakeSize(width, height)];
+	[self placeCounts];
 }
 
 - (void)setDualFieldInView {
@@ -2590,6 +2591,7 @@ terminateApp:
 	dsvFrame.origin.x =roundf(wSize.width *0.005);
 	[dualSV setFrame:dsvFrame];
 	[dualFieldView addSubview:dualSV];
+	[self placeCounts];
     [field setNextKeyView:textView];
     [textView setNextKeyView:field];
     [self setDualFieldIsVisible:[self dualFieldIsVisible]];
@@ -3088,19 +3090,29 @@ static NSColor *SchemeColor(NSInteger scheme, BOOL background, BOOL dark) {
         return [parts componentsJoinedByString:@" · "];
     }
     
+    //the counts end this far from the search field's right edge, just left of its clear button (as laid out in MainMenu.xib)
+    static const CGFloat kCountsRightMargin = 30.0;
+    
+    //as wide as its text, so it covers as little of the search field as it can, and placed from the field's own width
+    //every time: the field is resized with the window (and moved for full screen), so a position kept from before could
+    //leave the counts partly past the field's end
+    - (void)placeCounts {
+        NSView *superview = [wordCounter superview];
+        if (!superview) return;
+        NSRect frame = [wordCounter frame];
+        CGFloat width = [[wordCounter stringValue] length] ? ceil([[wordCounter cell] cellSize].width) + 4.0 : 0.0;
+        NSRect placed = NSMakeRect(NSMaxX([superview bounds]) - kCountsRightMargin - width, NSMinY(frame), width, NSHeight(frame));
+        if (!NSEqualRects(placed, frame)) {
+            [superview setNeedsDisplayInRect:frame];
+            [wordCounter setFrame:placed];
+            [superview setNeedsDisplayInRect:placed];
+        }
+    }
+    
     - (void)updateWordCount:(BOOL)doIt{
         if (doIt) {
             [wordCounter setStringValue:[self countsString]];
-            //as wide as its text, so it covers as little of the search field as it can; its right edge stays put
-            NSRect frame = [wordCounter frame];
-            CGFloat width = [[wordCounter stringValue] length] ? ceil([[wordCounter cell] cellSize].width) + 4.0 : 0.0;
-            if (width != NSWidth(frame)) {
-                [[wordCounter superview] setNeedsDisplayInRect:frame];
-                frame.origin.x = NSMaxX(frame) - width;
-                frame.size.width = width;
-                [wordCounter setFrame:frame];
-                [[wordCounter superview] setNeedsDisplayInRect:frame];
-            }
+            [self placeCounts];
         }
     }
     
