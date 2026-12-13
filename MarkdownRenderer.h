@@ -18,4 +18,7 @@
 //is not rendered, and headers get MultiMarkdown-style id attributes for internal links
 + (NSString *)HTMLFromMultiMarkdown:(NSString *)markdown;
 
+//as above, optionally without the headers' id attributes (for HTML copied out of nv27, where they'd just be clutter)
++ (NSString *)HTMLFromMultiMarkdown:(NSString *)markdown headerIDs:(BOOL)headerIDs;
+
 @end

@@ -17,6 +17,8 @@
 + (NSString*)documentWithProcessedMultiMarkdown:(NSString*)inputString;
 + (NSString*)xhtmlWithProcessedMultiMarkdown:(NSString*)inputString;
 + (NSString*)processMultiMarkdown:(NSString*)inputString;
+//without the headers' id attributes, for HTML copied out of nv27
++ (NSString*)processMultiMarkdown:(NSString*)inputString headerIDs:(BOOL)headerIDs;
 + (NSString*)processTaskPaper:(NSString*)inputString;
 
 @end
