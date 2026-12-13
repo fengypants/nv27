@@ -198,10 +198,6 @@ static NSString *StringByAddingHeaderIDs(NSString *html) {
 	return result;
 }
 
-+ (NSString *)HTMLFromMarkdown:(NSString *)markdown {
-	return RenderCommonMark(markdown, NO);
-}
-
 + (NSString *)HTMLFromMultiMarkdown:(NSString *)markdown {
 	return StringByAddingHeaderIDs(RenderCommonMark(StringByRemovingMetadata(markdown), YES));
 }

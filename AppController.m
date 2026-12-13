@@ -40,7 +40,6 @@
 #import "DFView.h"
 #import "ETContentView.h"
 #import "PreviewController.h"
-#import "NSString_Markdown.h"
 #import "NSString_MultiMarkdown.h"
 #import "ETClipView.h"
 //#import "ETScrollView.h"
@@ -240,17 +239,7 @@ BOOL splitViewAwoke;
 		[self setUpStatusBarItem];
 	}
 	
-	currentPreviewMode = [[NSUserDefaults standardUserDefaults] integerForKey:@"markupPreviewMode"];
-    if (currentPreviewMode == TextilePreview) {
-        //Textile support was removed; carry anyone who used it over to MultiMarkdown
-        currentPreviewMode = MultiMarkdownPreview;
-        [[NSUserDefaults standardUserDefaults] setInteger:currentPreviewMode forKey:@"markupPreviewMode"];
-    }
-    if (currentPreviewMode == MarkdownPreview) {
-        [multiMarkdownPreview setState:NSOnState];
-    } else if (currentPreviewMode == MultiMarkdownPreview) {
-        [multiMarkdownPreview setState:NSOnState];
-    }
+	[self loadPreviewMode];
 
 	
 	outletObjectAwoke(self);
@@ -600,7 +589,7 @@ terminateApp:
 	NSInteger numberSelected = [notesTableView numberOfSelectedRows];
 	NSInteger tag = [menuItem tag];
     
-    if ((tag == MarkdownPreview) || (tag == MultiMarkdownPreview)) {
+    if (tag == MultiMarkdownPreview) {
         // Allow only one Preview mode to be selected at every one time
         [menuItem setState:((tag == currentPreviewMode) ? NSOnState : NSOffState)];
         return YES;
@@ -890,8 +879,8 @@ terminateApp:
 	}
 }
 
-//the note as HTML, or just the text selected in it while editing: converted as Save Preview HTML does (Markdown or
-//MultiMarkdown, whichever the preview is set to), without a page template; it goes on the clipboard as text
+//the note as HTML, or just the text selected in it while editing: the preview's HTML, as Save Preview HTML saves it
+//without a page template; it goes on the clipboard as text
 - (NSString*)noteHTMLForCopying {
 	if (!currentNote) return nil;
 	NSString *note = [[textView textStorage] string], *text = note;
@@ -917,7 +906,7 @@ terminateApp:
 			if ([definitions count]) text = [NSString stringWithFormat:@"%@\n\n%@", text, [definitions componentsJoinedByString:@"\n\n"]];
 		}
 	}
-	return currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:text] : [NSString xhtmlWithProcessedMultiMarkdown:text];
+	return [NSString xhtmlWithProcessedMultiMarkdown:text];
 }
 
 - (IBAction)copyNoteHTML:(id)sender {
@@ -927,6 +916,18 @@ terminateApp:
 		return;
 	}
 	[html copyItemToPasteboard:nil];
+}
+
+//MultiMarkdown is the only preview mode: Textile was removed, and plain Markdown (left from nvALT, which had no menu
+//item for it by then) used the same converter without curly quotes, heading ids and hidden metadata; carry anyone
+//left with either over to MultiMarkdown
+- (void)loadPreviewMode {
+	currentPreviewMode = [[NSUserDefaults standardUserDefaults] integerForKey:@"markupPreviewMode"];
+	if (currentPreviewMode != MultiMarkdownPreview) {
+		currentPreviewMode = MultiMarkdownPreview;
+		[[NSUserDefaults standardUserDefaults] setInteger:currentPreviewMode forKey:@"markupPreviewMode"];
+	}
+	[multiMarkdownPreview setState:NSOnState];
 }
 
 - (IBAction)copyNoteLink:(id)sender {

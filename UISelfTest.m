@@ -24,7 +24,6 @@
 #import "AttributedPlainText.h"
 #import "TagEditingManager.h"
 #import "WordCountToken.h"
-#import "NSString_Markdown.h"
 #import "NSString_MultiMarkdown.h"
 #import <objc/runtime.h>
 #include <stdio.h>
@@ -738,24 +737,27 @@ static NSString *SelfTestVisibleNewlines(NSString *text) {
 	[textView setSelectedRange:NSMakeRange(0, 0)];
 	[pasteboard clearContents];
 	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
-	SelfTestLog(@"copy HTML: preview mode %@, editing, nothing selected -> types %@: %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
-				[[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	SelfTestLog(@"copy HTML: editing, nothing selected -> types %@: %@", [[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
 	
-	//the same HTML as Save Preview HTML's without its template, in either preview mode
-	NSInteger savedPreviewMode = currentPreviewMode;
-	NSMutableArray *matches = [NSMutableArray array];
-	for (NSUInteger i = 0; i < 2; i++) {
-		if (i) {
-			currentPreviewMode = savedPreviewMode == MarkdownPreview ? MultiMarkdownPreview : MarkdownPreview;
-			[pasteboard clearContents];
-			[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
-		}
-		NSString *savedHTML = currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:markdown] : [NSString xhtmlWithProcessedMultiMarkdown:markdown];
-		[matches addObject:[NSString stringWithFormat:@"%@ mode %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
-							[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:savedHTML] ? @"yes" : @"NO"]];
+	//the same HTML as the preview's, and as Save Preview HTML's without its template
+	SelfTestLog(@"copy HTML: same as the preview's HTML: %@",
+				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:[NSString xhtmlWithProcessedMultiMarkdown:markdown]] &&
+				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:[NSString stringWithProcessedMultiMarkdown:markdown]] ? @"yes" : @"NO");
+	
+	//a plain Markdown or Textile preview mode saved by nvALT becomes MultiMarkdown, the only mode
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	NSInteger savedPreviewMode = [defaults integerForKey:@"markupPreviewMode"];
+	NSMutableArray *migrated = [NSMutableArray array];
+	const NSInteger oldModes[] = { MarkdownPreview, TextilePreview, MultiMarkdownPreview };
+	for (NSUInteger i = 0; i < 3; i++) {
+		[defaults setInteger:oldModes[i] forKey:@"markupPreviewMode"];
+		[self loadPreviewMode];
+		[migrated addObject:[NSString stringWithFormat:@"%ld -> %ld (saved %ld)", (long)oldModes[i], (long)currentPreviewMode,
+							 (long)[defaults integerForKey:@"markupPreviewMode"]]];
 	}
-	currentPreviewMode = savedPreviewMode;
-	SelfTestLog(@"copy HTML: same as Save Preview HTML's: %@", [matches componentsJoinedByString:@", "]);
+	[defaults setInteger:savedPreviewMode forKey:@"markupPreviewMode"];
+	[self loadPreviewMode];
+	SelfTestLog(@"copy HTML: saved preview modes (MultiMarkdown is %d): %@", MultiMarkdownPreview, [migrated componentsJoinedByString:@", "]);
 	
 	//a selection with a reference link, and one with a footnote, whose definitions are further down the note
 	NSString *firstLine = @"Some **bold** and *italic* text with a [link][1] & <angle> brackets.";

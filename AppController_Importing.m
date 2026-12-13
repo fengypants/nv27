@@ -310,10 +310,7 @@
             [pathString hasSuffix:@"gif"]   ||
             [pathString hasSuffix:@"png"])
         {
-          currentPreviewMode = [[NSUserDefaults standardUserDefaults] integerForKey:@"markupPreviewMode"];
-          if (currentPreviewMode == MarkdownPreview || currentPreviewMode == MultiMarkdownPreview) {
-            linkFormat = @"![](%@)%s";
-          }
+          linkFormat = @"![](%@)%s";
         }
         [allURLsString appendFormat:linkFormat, 
          [pathString stringByReplacingOccurrencesOfString:@"file://localhost" withString:@"file://"],
