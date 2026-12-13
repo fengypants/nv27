@@ -40,7 +40,6 @@
 #import "DFView.h"
 #import "ETContentView.h"
 #import "PreviewController.h"
-#import "NSString_Markdown.h"
 #import "NSString_MultiMarkdown.h"
 #import "ETClipView.h"
 //#import "ETScrollView.h"
@@ -890,20 +889,34 @@ terminateApp:
 	}
 }
 
-//the note as HTML, or just the text selected in it while editing: Markdown rendered as in the preview (with
-//Markdown or MultiMarkdown, whichever the preview uses); the HTML's source goes on the clipboard as text
+//the note as HTML, or just the text selected in it while editing: the same HTML as the preview's (which renders
+//MultiMarkdown whichever mode is chosen), without the preview's page around it; it goes on the clipboard as text
 - (NSString*)noteHTMLForCopying {
 	if (!currentNote) return nil;
-	NSString *text = [[textView textStorage] string];
+	NSString *note = [[textView textStorage] string], *text = note;
 	if ([window firstResponder] == textView) {
 		NSMutableArray *pieces = [NSMutableArray array];
 		for (NSValue *value in [textView selectedRanges]) {
 			NSRange range = [value rangeValue];
-			if (range.length && NSMaxRange(range) <= [text length]) [pieces addObject:[text substringWithRange:range]];
+			if (range.length && NSMaxRange(range) <= [note length]) [pieces addObject:[note substringWithRange:range]];
 		}
-		if ([pieces count]) text = [pieces componentsJoinedByString:@"\n\n"];
+		if ([pieces count]) {
+			text = [pieces componentsJoinedByString:@"\n\n"];
+			//the note's link and footnote definitions ("[1]: https://…", "[^1]: …"), so the selection's reference links
+			//and footnotes come out as in the preview; definitions make no HTML of their own, unused footnotes are left out
+			static NSRegularExpression *definitionExpression = nil;
+			if (!definitionExpression)
+				definitionExpression = [[NSRegularExpression alloc] initWithPattern:@"^ {0,3}\\[[^\\]\\n]+\\]:.*(?:\\n[ \\t]+\\S.*)*"
+																			 options:NSRegularExpressionAnchorsMatchLines error:NULL];
+			NSMutableArray *definitions = [NSMutableArray array];
+			for (NSTextCheckingResult *match in [definitionExpression matchesInString:note options:0 range:NSMakeRange(0, [note length])]) {
+				NSString *definition = [note substringWithRange:[match range]];
+				if ([text rangeOfString:definition].location == NSNotFound) [definitions addObject:definition];
+			}
+			if ([definitions count]) text = [NSString stringWithFormat:@"%@\n\n%@", text, [definitions componentsJoinedByString:@"\n\n"]];
+		}
 	}
-	return currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:text] : [NSString xhtmlWithProcessedMultiMarkdown:text];
+	return [NSString stringWithProcessedMultiMarkdown:text];
 }
 
 - (IBAction)copyNoteHTML:(id)sender {

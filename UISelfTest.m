@@ -24,6 +24,7 @@
 #import "AttributedPlainText.h"
 #import "TagEditingManager.h"
 #import "WordCountToken.h"
+#import "NSString_MultiMarkdown.h"
 #import <objc/runtime.h>
 #include <stdio.h>
 #include <errno.h>
@@ -738,6 +739,28 @@ static NSString *SelfTestVisibleNewlines(NSString *text) {
 	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
 	SelfTestLog(@"copy HTML: preview mode %@, editing, nothing selected -> types %@: %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
 				[[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	
+	//the same HTML as the preview's (the content the preview puts in its page), in either preview mode
+	NSString *previewHTML = [NSString stringWithProcessedMultiMarkdown:markdown];
+	BOOL matchesInMode = [[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:previewHTML];
+	NSInteger savedPreviewMode = currentPreviewMode;
+	currentPreviewMode = savedPreviewMode == MarkdownPreview ? MultiMarkdownPreview : MarkdownPreview;
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: same as the preview's HTML: %@ in this mode, %@ in the other mode", matchesInMode ? @"yes" : @"NO",
+				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:previewHTML] ? @"yes" : @"NO");
+	currentPreviewMode = savedPreviewMode;
+	
+	//a selection with a reference link, and one with a footnote, whose definitions are further down the note
+	NSString *firstLine = @"Some **bold** and *italic* text with a [link][1] & <angle> brackets.";
+	[textView setSelectedRange:[[textView string] rangeOfString:firstLine]];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: first line selected -> %@", SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	[textView setSelectedRange:[[textView string] rangeOfString:@"`code` and a footnote[^n]."]];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: footnote sentence selected -> %@", SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
 	
 	NSRange bold = [[textView string] rangeOfString:@"**bold** and *italic*"];
 	[textView setSelectedRange:bold];
