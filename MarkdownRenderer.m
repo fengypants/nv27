@@ -10,6 +10,67 @@
 
 @implementation MarkdownRenderer
 
+static NSString *RenderedNode(cmark_node *node, int options, cmark_llist *extensions) {
+	char *rendered = cmark_render_html(node, options, extensions);
+	if (!rendered)
+		return @"";
+	NSString *html = [NSString stringWithUTF8String:rendered] ?: @"";
+	cmark_get_default_mem_allocator()->free(rendered);
+	return html;
+}
+
+//the last line of a block that isn't blank: cmark counts a list's or a rule's trailing blank line as part of it
+static int LastTextLineOfNode(cmark_node *node, NSArray *lines) {
+	int start = cmark_node_get_start_line(node), end = cmark_node_get_end_line(node);
+	NSCharacterSet *whitespace = [NSCharacterSet whitespaceCharacterSet];
+	while (end > start && end <= (int)[lines count] &&
+		   ![[[lines objectAtIndex:end - 1] stringByTrimmingCharactersInSet:whitespace] length])
+		end--;
+	return end;
+}
+
+//the note's top-level blocks one at a time, with a blank line between two of them wherever the note has one, so the
+//HTML's source reads like the note (cmark otherwise writes every block straight after the one before); line breaks
+//inside a block are as cmark writes them, nothing becomes <br>, and footnotes go last, together, as cmark puts them
+static NSString *RenderedBlocks(cmark_node *document, int options, cmark_llist *extensions, NSString *markdown) {
+	NSString *normalized = [[markdown stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"]
+							stringByReplacingOccurrencesOfString:@"\r" withString:@"\n"];
+	NSArray *lines = [normalized componentsSeparatedByString:@"\n"];
+	NSMutableString *html = [NSMutableString string];
+	cmark_node *footnotes = NULL;
+	int previousEndLine = 0;
+	cmark_node *child = cmark_node_first_child(document);
+	while (child) {
+		cmark_node *next = cmark_node_next(child);
+		if (cmark_node_get_type(child) == CMARK_NODE_FOOTNOTE_DEFINITION) {
+			if (!footnotes)
+				footnotes = cmark_node_new_with_mem(CMARK_NODE_DOCUMENT, cmark_get_default_mem_allocator());
+			if (footnotes && cmark_node_append_child(footnotes, child)) {
+				child = next;
+				continue;
+			}
+		}
+		NSString *block = RenderedNode(child, options, extensions);
+		if ([block length]) {
+			if (previousEndLine && cmark_node_get_start_line(child) > previousEndLine + 1)
+				[html appendString:@"\n"];
+			[html appendString:block];
+		}
+		previousEndLine = LastTextLineOfNode(child, lines);
+		child = next;
+	}
+	if (footnotes) {
+		NSString *section = RenderedNode(footnotes, options, extensions);
+		if ([section length]) {
+			if ([html length])
+				[html appendString:@"\n"];
+			[html appendString:section];
+		}
+		cmark_node_free(footnotes);
+	}
+	return html;
+}
+
 static NSString *RenderCommonMark(NSString *markdown, BOOL smartPunctuation) {
 	static dispatch_once_t onceToken;
 	dispatch_once(&onceToken, ^{
@@ -41,11 +102,7 @@ static NSString *RenderCommonMark(NSString *markdown, BOOL smartPunctuation) {
 
 	NSString *html = @"";
 	if (document) {
-		char *renderedHTML = cmark_render_html(document, options, cmark_parser_get_syntax_extensions(parser));
-		if (renderedHTML) {
-			html = [NSString stringWithUTF8String:renderedHTML] ?: @"";
-			cmark_get_default_mem_allocator()->free(renderedHTML);
-		}
+		html = RenderedBlocks(document, options, cmark_parser_get_syntax_extensions(parser), markdown);
 		cmark_node_free(document);
 	}
 	cmark_parser_free(parser);

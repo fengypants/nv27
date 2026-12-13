@@ -720,7 +720,9 @@ static NSString *SelfTestVisibleNewlines(NSString *text) {
 - (void)_selfTestCopyHTML {
 	selfTestStage = "Copy HTML";
 	const NSEventModifierFlags copyFlags = NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagCommand;
-	NSString *markdown = @"Some **bold** and *italic* text with a [link](https://example.com) & <angle> brackets.\n\n## A heading\n\n- one\n- two\n\n`code`";
+	//blank lines between blocks carry over to the HTML (also after a list and a rule, which cmark counts its blank line
+	//into); a heading right above its paragraph stays right above it; footnotes come last
+	NSString *markdown = @"Some **bold** and *italic* text with a [link][1] & <angle> brackets.\nA second line.\n\n## A heading\nRight below it.\n\n- one\n- two\n\n---\n\n`code` and a footnote[^n].\n\n[1]: https://example.com\n\n[^n]: The footnote.\n\n- last";
 	NSAttributedString *body = [[[NSAttributedString alloc] initWithString:markdown attributes:[prefsController noteBodyAttributes]] autorelease];
 	NoteObject *note = [[[NoteObject alloc] initWithNoteBody:body title:@"Copy HTML test" delegate:notationController
 													  format:[notationController currentNoteStorageFormat] labels:nil] autorelease];
