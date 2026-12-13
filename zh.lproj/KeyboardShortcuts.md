@@ -35,6 +35,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 ## 笔记
 
 | ⌥⌘C | 拷贝笔记的链接 |
+| ⌥⇧⌘C | 将笔记拷贝为 HTML，Markdown 按预览中的方式转换；编辑时如有选中文本，则只拷贝所选内容 |
 | ⇧⌘R | 在 Finder 中显示 |
 | ⇧⌘P | 页面设置 |
 

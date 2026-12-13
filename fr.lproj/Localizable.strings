@@ -318,6 +318,7 @@
 "Copy " = "Copier ";
 
 /* contextual menu item title to copy urls */
+"Copy HTML" = "Copier HTML";
 "Copy URL" = "Copier URL";
 
 /* No comment provided by engineer. */

@@ -384,6 +384,7 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	[self _selfTestArrowFromSearch];
 	[self _selfTestSortShortcuts];
 	[self _selfTestCounts];
+	[self _selfTestCopyHTML];
 	[self _selfTestListsAndMarkdown];
 	SelfTestLog(@"done");
 	exit(0);
@@ -713,6 +714,57 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 
 static NSString *SelfTestVisibleNewlines(NSString *text) {
 	return [text stringByReplacingOccurrencesOfString:@"\n" withString:@"⏎"];
+}
+
+//⌥⇧⌘C copies the note as HTML (Markdown rendered as in the preview), or just the selected text while editing
+- (void)_selfTestCopyHTML {
+	selfTestStage = "Copy HTML";
+	const NSEventModifierFlags copyFlags = NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagCommand;
+	NSString *markdown = @"Some **bold** and *italic* text with a [link](https://example.com) & <angle> brackets.\n\n## A heading\n\n- one\n- two\n\n`code`";
+	NSAttributedString *body = [[[NSAttributedString alloc] initWithString:markdown attributes:[prefsController noteBodyAttributes]] autorelease];
+	NoteObject *note = [[[NoteObject alloc] initWithNoteBody:body title:@"Copy HTML test" delegate:notationController
+													  format:[notationController currentNoteStorageFormat] labels:nil] autorelease];
+	[notationController addNewNote:note];
+	[window makeKeyAndOrderFront:nil];
+	[self searchForString:@"Copy HTML test"];
+	SelfTestSpin(0.5);
+	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	
+	[window makeFirstResponder:textView];
+	[textView setSelectedRange:NSMakeRange(0, 0)];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: preview mode %@, editing, nothing selected -> types %@: %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
+				[[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	
+	NSRange bold = [[textView string] rangeOfString:@"**bold** and *italic*"];
+	[textView setSelectedRange:bold];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: \"**bold** and *italic*\" selected -> %@", SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	
+	[window makeFirstResponder:notesTableView];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: from the notes list (the editor's selection is ignored) -> %lu characters, starts %@",
+				(unsigned long)[[pasteboard stringForType:NSPasteboardTypeString] length],
+				SelfTestVisibleNewlines([[pasteboard stringForType:NSPasteboardTypeString] substringToIndex:MIN((NSUInteger)40, [[pasteboard stringForType:NSPasteboardTypeString] length])]));
+	
+	NSMenuItem *editMenuItem = nil, *contextItem = nil;
+	for (NSMenuItem *item in [[NSApp mainMenu] itemArray])
+		for (NSMenuItem *option in [[item submenu] itemArray]) if ([option action] == @selector(copyNoteHTML:)) editMenuItem = option;
+	for (NSMenuItem *option in [[notesTableView defaultNoteCommandsMenuWithTarget:self] itemArray]) if ([option action] == @selector(copyNoteHTML:)) contextItem = option;
+	SelfTestLog(@"copy HTML: menu item \"%@\" in %@ (%@%@), enabled with a note: %d; notes list menu: %@",
+				[editMenuItem title], [[editMenuItem menu] title], [editMenuItem keyEquivalentModifierMask] == (NSEventModifierFlagOption | NSEventModifierFlagCommand) ? @"opt-cmd-" : @"other-",
+				[editMenuItem keyEquivalent], [self validateMenuItem:editMenuItem], contextItem ? [contextItem title] : @"(none)");
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[notesTableView deselectAll:nil];
+	SelfTestSpin(0.3);
+	SelfTestLog(@"copy HTML: enabled with no note: %d", [self validateMenuItem:editMenuItem]);
+	[notationController removeNote:note];
+	SelfTestSpin(0.3);
+	selfTestStage = "";
 }
 
 //Return on an empty list item ends the list; ⌘B/⌘I/⌘Y add Markdown with Markdown completion on, the default

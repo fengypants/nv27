@@ -318,6 +318,7 @@
 "Copy " = "拷贝 ";
 
 /* contextual menu item title to copy urls */
+"Copy HTML" = "拷贝 HTML";
 "Copy URL" = "拷贝 URL";
 
 /* No comment provided by engineer. */

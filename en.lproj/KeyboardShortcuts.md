@@ -43,6 +43,7 @@ change them too when a shortcut changes.
 ## Notes
 
 | ⌥⌘C | Copy the note's link |
+| ⌥⇧⌘C | Copy the note as HTML, with Markdown rendered as in the preview; while editing, just the selected text if there is any |
 | ⇧⌘R | Show in Finder |
 | ⇧⌘P | Page Setup |
 

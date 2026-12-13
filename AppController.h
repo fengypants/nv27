@@ -134,6 +134,8 @@ void outletObjectAwoke(id sender);
 - (IBAction)renameNote:(id)sender;
 - (IBAction)deleteNote:(id)sender;
 - (IBAction)copyNoteLink:(id)sender;
+- (IBAction)copyNoteHTML:(id)sender;
+- (NSString*)noteHTMLForCopying;
 - (IBAction)exportNote:(id)sender;
 - (IBAction)revealNote:(id)sender;
 - (IBAction)editNoteExternally:(id)sender;

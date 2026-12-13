@@ -35,6 +35,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 ## Notas
 
 | ⌥⌘C | Copia a ligação da nota |
+| ⌥⇧⌘C | Copia a nota em HTML, com o Markdown convertido como na pré-visualização; ao editar, apenas o texto selecionado, se houver |
 | ⇧⌘R | Mostra no Finder |
 | ⇧⌘P | Configuração de página |
 

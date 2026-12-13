@@ -752,6 +752,12 @@ static void _CopyItemWithSelectorFromMenu(NSMenu *destMenu, NSMenu *sourceMenu, 
 	[noteLinkItem setTarget:target];
 	[theMenu addItem:[noteLinkItem autorelease]];
 	
+	NSMenuItem *noteHTMLItem = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Copy HTML", @"menu item title to copy the note as HTML")
+														  action:@selector(copyNoteHTML:) keyEquivalent:@"C"];
+	[noteHTMLItem setKeyEquivalentModifierMask:NSCommandKeyMask|NSAlternateKeyMask];
+	[noteHTMLItem setTarget:target];
+	[theMenu addItem:[noteHTMLItem autorelease]];
+	
 	_CopyItemWithSelectorFromMenu(theMenu, notesMenu, @selector(exportNote:), target, -1);
 	_CopyItemWithSelectorFromMenu(theMenu, notesMenu, @selector(revealNote:), target, -1);
 	_CopyItemWithSelectorFromMenu(theMenu, notesMenu, NULL, target, 88);

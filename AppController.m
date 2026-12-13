@@ -40,6 +40,8 @@
 #import "DFView.h"
 #import "ETContentView.h"
 #import "PreviewController.h"
+#import "NSString_Markdown.h"
+#import "NSString_MultiMarkdown.h"
 #import "ETClipView.h"
 //#import "ETScrollView.h"
 #import "NSFileManager+DirectoryLocations.h"
@@ -618,6 +620,10 @@ terminateApp:
         
 		return (numberSelected == 1) && [notationController currentNoteStorageFormat] != SingleDatabaseFormat;
 		
+	} else if (selector == @selector(copyNoteHTML:)) {
+		
+		return currentNote != nil;
+		
         //	} else if (selector == @selector(openFileInEditor:)) {
         //		NSString *defApp = [prefsController textEditor];
         //		if (![[self getTxtAppList] containsObject:defApp]) {
@@ -882,6 +888,31 @@ terminateApp:
             [notationController removeNotesAtIndexes:indexes];
 		}
 	}
+}
+
+//the note as HTML, or just the text selected in it while editing: Markdown rendered as in the preview (with
+//Markdown or MultiMarkdown, whichever the preview uses); the HTML's source goes on the clipboard as text
+- (NSString*)noteHTMLForCopying {
+	if (!currentNote) return nil;
+	NSString *text = [[textView textStorage] string];
+	if ([window firstResponder] == textView) {
+		NSMutableArray *pieces = [NSMutableArray array];
+		for (NSValue *value in [textView selectedRanges]) {
+			NSRange range = [value rangeValue];
+			if (range.length && NSMaxRange(range) <= [text length]) [pieces addObject:[text substringWithRange:range]];
+		}
+		if ([pieces count]) text = [pieces componentsJoinedByString:@"\n\n"];
+	}
+	return currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:text] : [NSString xhtmlWithProcessedMultiMarkdown:text];
+}
+
+- (IBAction)copyNoteHTML:(id)sender {
+	NSString *html = [self noteHTMLForCopying];
+	if (!html) {
+		NSBeep();
+		return;
+	}
+	[html copyItemToPasteboard:nil];
 }
 
 - (IBAction)copyNoteLink:(id)sender {
