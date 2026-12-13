@@ -66,17 +66,12 @@
 
 +(NSString*)processMultiMarkdown:(NSString*)inputString
 {
-	return [self processMultiMarkdown:inputString headerIDs:YES];
-}
-
-+(NSString*)processMultiMarkdown:(NSString*)inputString headerIDs:(BOOL)headerIDs
-{
   NSRange archiveFoundRange = [inputString rangeOfString:@"Archive:"];
   NSRange tagFoundRange = [inputString rangeOfString:@"@taskpaper"];
   if (archiveFoundRange.location != NSNotFound || tagFoundRange.location != NSNotFound) {
     inputString = [self processTaskPaper:inputString];
   }
-	return [MarkdownRenderer HTMLFromMultiMarkdown:inputString headerIDs:headerIDs];
+	return [MarkdownRenderer HTMLFromMultiMarkdown:inputString];
 }
 
 +(NSString*)documentWithProcessedMultiMarkdown:(NSString*)inputString

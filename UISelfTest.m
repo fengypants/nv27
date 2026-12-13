@@ -24,8 +24,6 @@
 #import "AttributedPlainText.h"
 #import "TagEditingManager.h"
 #import "WordCountToken.h"
-#import "MarkdownRenderer.h"
-#import "NSString_MultiMarkdown.h"
 #import <objc/runtime.h>
 #include <stdio.h>
 #include <errno.h>
@@ -738,8 +736,6 @@ static NSString *SelfTestVisibleNewlines(NSString *text) {
 	[textView setSelectedRange:NSMakeRange(0, 0)];
 	[pasteboard clearContents];
 	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
-	SelfTestLog(@"copy HTML: the preview's HTML of the same note, for comparison: %@",
-				SelfTestVisibleNewlines(currentPreviewMode == MarkdownPreview ? [MarkdownRenderer HTMLFromMarkdown:markdown] : [NSString processMultiMarkdown:markdown]));
 	SelfTestLog(@"copy HTML: preview mode %@, editing, nothing selected -> types %@: %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
 				[[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
 	

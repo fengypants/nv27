@@ -40,7 +40,7 @@
 #import "DFView.h"
 #import "ETContentView.h"
 #import "PreviewController.h"
-#import "MarkdownRenderer.h"
+#import "NSString_Markdown.h"
 #import "NSString_MultiMarkdown.h"
 #import "ETClipView.h"
 //#import "ETScrollView.h"
@@ -891,8 +891,7 @@ terminateApp:
 }
 
 //the note as HTML, or just the text selected in it while editing: Markdown rendered as in the preview (with
-//Markdown or MultiMarkdown, whichever the preview uses, but without the ids MultiMarkdown gives headings for links
-//within the preview); the HTML's source goes on the clipboard as text
+//Markdown or MultiMarkdown, whichever the preview uses); the HTML's source goes on the clipboard as text
 - (NSString*)noteHTMLForCopying {
 	if (!currentNote) return nil;
 	NSString *text = [[textView textStorage] string];
@@ -904,7 +903,7 @@ terminateApp:
 		}
 		if ([pieces count]) text = [pieces componentsJoinedByString:@"\n\n"];
 	}
-	return currentPreviewMode == MarkdownPreview ? [MarkdownRenderer HTMLFromMarkdown:text] : [NSString processMultiMarkdown:text headerIDs:NO];
+	return currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:text] : [NSString xhtmlWithProcessedMultiMarkdown:text];
 }
 
 - (IBAction)copyNoteHTML:(id)sender {

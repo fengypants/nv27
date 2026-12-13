@@ -203,12 +203,7 @@ static NSString *StringByAddingHeaderIDs(NSString *html) {
 }
 
 + (NSString *)HTMLFromMultiMarkdown:(NSString *)markdown {
-	return [self HTMLFromMultiMarkdown:markdown headerIDs:YES];
-}
-
-+ (NSString *)HTMLFromMultiMarkdown:(NSString *)markdown headerIDs:(BOOL)headerIDs {
-	NSString *html = RenderCommonMark(StringByRemovingMetadata(markdown), YES);
-	return headerIDs ? StringByAddingHeaderIDs(html) : html;
+	return StringByAddingHeaderIDs(RenderCommonMark(StringByRemovingMetadata(markdown), YES));
 }
 
 @end
