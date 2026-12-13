@@ -625,6 +625,16 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
 	[window display];
 	PrintSnapshotOfWindow(window, @"counts-dark");
+	//the search field's cursor shows against the dark field (it was black)
+	[window makeFirstResponder:field];
+	SelfTestSpin(0.3);
+	__block NSColor *cursorColor = nil;
+	[[window effectiveAppearance] performAsCurrentDrawingAppearance:^{
+		cursorColor = [[[(NSTextView*)[field currentEditor] insertionPointColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]] retain];
+	}];
+	SelfTestLog(@"dark mode: search field cursor color r=%.2f g=%.2f b=%.2f (was black)", [cursorColor redComponent], [cursorColor greenComponent], [cursorColor blueComponent]);
+	[cursorColor release];
+	[window makeFirstResponder:textView];
 	[NSApp setAppearance:nil];
 	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
 	

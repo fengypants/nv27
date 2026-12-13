@@ -3407,7 +3407,9 @@ static NSColor *SchemeColor(NSInteger scheme, BOOL background, BOOL dark) {
         }else {//if (client==field) {
 //            [theFieldEditor setDrawsBackground:NO];
 //            [theFieldEditor setSelectedTextAttributes:[NSDictionary dictionaryWithObjectsAndKeys:[NSColor selectedTextBackgroundColor], NSBackgroundColorAttributeName, nil]];
-            [theFieldEditor setInsertionPointColor:[NSColor blackColor]];
+            //the system's cursor color (your accent color), which suits the search field in Light and Dark Mode; this
+            //was black, close to invisible on the dark search field
+            [theFieldEditor setInsertionPointColor:[NSColor textInsertionPointColor]];
         }
         // NSLog(@"window first is :%@",[window firstResponder]);
         //NSLog(@"client is :%@",client);
