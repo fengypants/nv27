@@ -744,6 +744,10 @@ static NSString *SelfTestVisibleNewlines(NSString *text) {
 				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:[NSString xhtmlWithProcessedMultiMarkdown:markdown]] &&
 				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:[NSString stringWithProcessedMultiMarkdown:markdown]] ? @"yes" : @"NO");
 	
+	//heading ids: lowercased, punctuation dropped, a dash for each run of spaces
+	SelfTestLog(@"copy HTML: heading ids -> %@", SelfTestVisibleNewlines([NSString xhtmlWithProcessedMultiMarkdown:
+				@"# Heading 1\n\n## Ozu's films — a *list*\n\n###   Q&A  time  \n\n#### 東京物語"]));
+	
 	//a plain Markdown or Textile preview mode saved by nvALT becomes MultiMarkdown, the only mode
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	NSInteger savedPreviewMode = [defaults integerForKey:@"markupPreviewMode"];

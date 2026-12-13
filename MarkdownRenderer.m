@@ -156,8 +156,9 @@ static NSString *StringByRemovingMetadata(NSString *markdown) {
 	return [[lines subarrayWithRange:NSMakeRange(i, [lines count] - i)] componentsJoinedByString:@"\n"];
 }
 
-//MultiMarkdown gives each header an id derived from its text (lowercased, without spaces or
-//punctuation), which is what [link][Header Text] cross-references and custom CSS/JS rely on
+//each header gets an id derived from its text, for links within the note and custom CSS/JS: lowercased, without
+//punctuation, and with a dash for each run of spaces ("Heading 1" -> "heading-1"; MultiMarkdown itself closes
+//the spaces up, "heading1")
 static NSString *StringByAddingHeaderIDs(NSString *html) {
 	static NSRegularExpression *headerExpression = nil, *tagExpression = nil;
 	static NSCharacterSet *allowedCharacters = nil;
@@ -181,12 +182,18 @@ static NSString *StringByAddingHeaderIDs(NSString *html) {
 		NSString *text = [tagExpression stringByReplacingMatchesInString:innerHTML options:0 range:NSMakeRange(0, [innerHTML length]) withTemplate:@""];
 
 		NSMutableString *label = [NSMutableString stringWithCapacity:[text length]];
-		NSString *lowercaseText = [text lowercaseString];
+		NSString *lowercaseText = [[text lowercaseString] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+		BOOL pendingDash = NO;
 		NSUInteger i;
 		for (i = 0; i < [lowercaseText length]; i++) {
 			unichar c = [lowercaseText characterAtIndex:i];
-			if ([allowedCharacters characterIsMember:c])
+			if ([[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:c]) {
+				pendingDash = [label length] > 0;
+			} else if ([allowedCharacters characterIsMember:c]) {
+				if (pendingDash) [label appendString:@"-"];
+				pendingDash = NO;
 				[label appendFormat:@"%C", c];
+			}
 		}
 		if (![label length])
 			continue;
