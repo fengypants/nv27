@@ -40,6 +40,7 @@
 #import "DFView.h"
 #import "ETContentView.h"
 #import "PreviewController.h"
+#import "NSString_Markdown.h"
 #import "NSString_MultiMarkdown.h"
 #import "ETClipView.h"
 //#import "ETScrollView.h"
@@ -889,8 +890,8 @@ terminateApp:
 	}
 }
 
-//the note as HTML, or just the text selected in it while editing: the same HTML as the preview's (which renders
-//MultiMarkdown whichever mode is chosen), without the preview's page around it; it goes on the clipboard as text
+//the note as HTML, or just the text selected in it while editing: converted as Save Preview HTML does (Markdown or
+//MultiMarkdown, whichever the preview is set to), without a page template; it goes on the clipboard as text
 - (NSString*)noteHTMLForCopying {
 	if (!currentNote) return nil;
 	NSString *note = [[textView textStorage] string], *text = note;
@@ -916,7 +917,7 @@ terminateApp:
 			if ([definitions count]) text = [NSString stringWithFormat:@"%@\n\n%@", text, [definitions componentsJoinedByString:@"\n\n"]];
 		}
 	}
-	return [NSString stringWithProcessedMultiMarkdown:text];
+	return currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:text] : [NSString xhtmlWithProcessedMultiMarkdown:text];
 }
 
 - (IBAction)copyNoteHTML:(id)sender {

@@ -24,6 +24,7 @@
 #import "AttributedPlainText.h"
 #import "TagEditingManager.h"
 #import "WordCountToken.h"
+#import "NSString_Markdown.h"
 #import "NSString_MultiMarkdown.h"
 #import <objc/runtime.h>
 #include <stdio.h>
@@ -740,16 +741,21 @@ static NSString *SelfTestVisibleNewlines(NSString *text) {
 	SelfTestLog(@"copy HTML: preview mode %@, editing, nothing selected -> types %@: %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
 				[[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
 	
-	//the same HTML as the preview's (the content the preview puts in its page), in either preview mode
-	NSString *previewHTML = [NSString stringWithProcessedMultiMarkdown:markdown];
-	BOOL matchesInMode = [[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:previewHTML];
+	//the same HTML as Save Preview HTML's without its template, in either preview mode
 	NSInteger savedPreviewMode = currentPreviewMode;
-	currentPreviewMode = savedPreviewMode == MarkdownPreview ? MultiMarkdownPreview : MarkdownPreview;
-	[pasteboard clearContents];
-	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
-	SelfTestLog(@"copy HTML: same as the preview's HTML: %@ in this mode, %@ in the other mode", matchesInMode ? @"yes" : @"NO",
-				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:previewHTML] ? @"yes" : @"NO");
+	NSMutableArray *matches = [NSMutableArray array];
+	for (NSUInteger i = 0; i < 2; i++) {
+		if (i) {
+			currentPreviewMode = savedPreviewMode == MarkdownPreview ? MultiMarkdownPreview : MarkdownPreview;
+			[pasteboard clearContents];
+			[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+		}
+		NSString *savedHTML = currentPreviewMode == MarkdownPreview ? [NSString stringWithProcessedMarkdown:markdown] : [NSString xhtmlWithProcessedMultiMarkdown:markdown];
+		[matches addObject:[NSString stringWithFormat:@"%@ mode %@", currentPreviewMode == MarkdownPreview ? @"Markdown" : @"MultiMarkdown",
+							[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:savedHTML] ? @"yes" : @"NO"]];
+	}
 	currentPreviewMode = savedPreviewMode;
+	SelfTestLog(@"copy HTML: same as Save Preview HTML's: %@", [matches componentsJoinedByString:@", "]);
 	
 	//a selection with a reference link, and one with a footnote, whose definitions are further down the note
 	NSString *firstLine = @"Some **bold** and *italic* text with a [link][1] & <angle> brackets.";
