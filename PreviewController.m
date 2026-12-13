@@ -9,7 +9,6 @@
 #import "AppController.h" // TODO for the defines only, can you get around that?
 #import "AppController_Preview.h"
 #import "NSString_MultiMarkdown.h"
-#import "NSString_Markdown.h"
 #import "NoteObject.h"
 #import "NSFileManager_NV.h"
 #import "NSFileManager+DirectoryLocations.h"
@@ -259,14 +258,8 @@
 
 -(SEL)markupProcessorSelector:(NSInteger)previewMode
 {
-    if (previewMode == MarkdownPreview) {
-        previewMode = MultiMarkdownPreview;
-        return @selector(stringWithProcessedMultiMarkdown:);
-    } else if (previewMode == MultiMarkdownPreview) {
-        return @selector(stringWithProcessedMultiMarkdown:);
-    }
-
-    return nil;
+    //MultiMarkdown is the only preview mode
+    return @selector(stringWithProcessedMultiMarkdown:);
 }
 
 + (void) createCustomFiles
@@ -358,11 +351,7 @@
         NSString *rawString = [app noteContent];
         NSString *processedString = [[[NSString alloc] init] autorelease];
 
-        if ([app currentPreviewMode] == MarkdownPreview) {
-            processedString = [NSString stringWithProcessedMarkdown:rawString];
-        } else if ([app currentPreviewMode] == MultiMarkdownPreview) {
-            processedString = ( [includeTemplate state] == NSOnState ) ? [NSString documentWithProcessedMultiMarkdown:rawString] : [NSString xhtmlWithProcessedMultiMarkdown:rawString];
-        }
+        processedString = ( [includeTemplate state] == NSOnState ) ? [NSString documentWithProcessedMultiMarkdown:rawString] : [NSString xhtmlWithProcessedMultiMarkdown:rawString];
         NSURL *file = [sheet URL];
         NSError *error;
         [processedString writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:&error];
@@ -409,11 +398,7 @@
         if (returnCode == NSFileHandlingPanelOKButton) {
             NSString *processedString = [[[NSString alloc] init] autorelease];
 
-            if ([app currentPreviewMode] == MarkdownPreview) {
-                processedString = [NSString stringWithProcessedMarkdown:rawString];
-            } else if ([app currentPreviewMode] == MultiMarkdownPreview) {
-                processedString = ( [includeTemplate state] == NSOnState ) ? [NSString documentWithProcessedMultiMarkdown:rawString] : [NSString xhtmlWithProcessedMultiMarkdown:rawString];
-            }
+            processedString = ( [includeTemplate state] == NSOnState ) ? [NSString documentWithProcessedMultiMarkdown:rawString] : [NSString xhtmlWithProcessedMultiMarkdown:rawString];
             NSURL *file = [savePanel URL];
             NSError *error;
             [processedString writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:&error];

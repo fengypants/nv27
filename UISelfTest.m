@@ -23,6 +23,8 @@
 #import "NotationPrefs.h"
 #import "AttributedPlainText.h"
 #import "TagEditingManager.h"
+#import "WordCountToken.h"
+#import "NSString_MultiMarkdown.h"
 #import <objc/runtime.h>
 #include <stdio.h>
 #include <errno.h>
@@ -381,6 +383,9 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	[self _selfTestUpstreamFixes];
 	[self _selfTestListKeys];
 	[self _selfTestArrowFromSearch];
+	[self _selfTestSortShortcuts];
+	[self _selfTestCounts];
+	[self _selfTestCopyHTML];
 	[self _selfTestListsAndMarkdown];
 	SelfTestLog(@"done");
 	exit(0);
@@ -448,6 +453,27 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	SelfTestLog(@"arrow from search: typed \"Exc\" (list: %@) -> %@; down arrow -> %@; again -> %@", [listed componentsJoinedByString:@" | "],
 				afterTyping, afterFirst, [self _selfTestSelectionDescription]);
 	
+	//1c: ↑ in the search field moves the selection up and into the list, like ↓
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[notesTableView selectRowAndScroll:2];
+	[window makeFirstResponder:field];
+	SelfTestSpin(0.3);
+	[self _selfTestPostKey:NSUpArrowFunctionKey keyCode:126 flags:arrowFlags];
+	SelfTestLog(@"arrow from search: row 2 selected, up arrow in the search field -> %@", [self _selfTestSelectionDescription]);
+	
+	//1d: ↑ at the first note, or with nothing selected, goes to the first note in the list
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:field];
+	SelfTestSpin(0.3);
+	[self _selfTestPostKey:NSUpArrowFunctionKey keyCode:126 flags:arrowFlags];
+	afterFirst = [self _selfTestSelectionDescription];
+	[notesTableView deselectAll:nil];
+	[window makeFirstResponder:field];
+	SelfTestSpin(0.3);
+	[self _selfTestPostKey:NSUpArrowFunctionKey keyCode:126 flags:arrowFlags];
+	SelfTestLog(@"arrow from search: row 0 selected, up arrow -> %@; nothing selected, up arrow -> %@", afterFirst, [self _selfTestSelectionDescription]);
+	
 	//2: nothing selected: the down arrow goes to the first note
 	[self searchForString:@""];
 	SelfTestSpin(0.3);
@@ -458,16 +484,334 @@ static void PrintSnapshotOfWindow(NSWindow *aWindow, NSString *tag) {
 	[self _selfTestPostKey:NSDownArrowFunctionKey keyCode:125 flags:arrowFlags];
 	afterFirst = [self _selfTestSelectionDescription];
 	[self _selfTestPostKey:NSDownArrowFunctionKey keyCode:125 flags:arrowFlags];
-	SelfTestLog(@"arrow from search: %@; down arrow -> %@; again -> %@", before, afterFirst, [self _selfTestSelectionDescription]);
+	NSString *afterSecond = [self _selfTestSelectionDescription];
+	[self _selfTestPostKey:NSDownArrowFunctionKey keyCode:125 flags:arrowFlags];
+	NSString *afterThird = [self _selfTestSelectionDescription];
+	[self _selfTestPostKey:NSUpArrowFunctionKey keyCode:126 flags:arrowFlags];
+	SelfTestLog(@"arrow from search: %@; down arrow -> %@; again -> %@; again -> %@; up arrow -> %@", before, afterFirst, afterSecond, afterThird,
+				[self _selfTestSelectionDescription]);
+	[window makeFirstResponder:notesTableView];
 	
 	//3: typing in the list still goes to the search field
 	[self _selfTestPostKey:'h' keyCode:4 flags:0];
 	SelfTestLog(@"arrow from search: typing 'h' in the list -> search field \"%@\", %@", [field stringValue], [self _selfTestSelectionDescription]);
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:textView];
+	SelfTestSpin(0.3);
+	[window display];
+	PrintSnapshotOfWindow(window, @"list-editor-focus");
+	selfTestStage = "";
+}
+
+//⌃⌥⌘1 to ⌃⌥⌘4 choose Sort By's options in menu order; pressing the current one again reverses the order
+- (NSString*)_selfTestSortDescription {
+	NSMutableArray *titles = [NSMutableArray array];
+	for (NSInteger i = 0; i < MIN(3, [notesTableView numberOfRows]); i++) [titles addObject:titleOfNote([notationController noteObjectAtFilteredIndex:i])];
+	return [NSString stringWithFormat:@"%@%@ (first: %@)", [prefsController sortedTableColumnKey], [prefsController tableIsReverseSorted] ? @" reversed" : @"",
+			[titles componentsJoinedByString:@" | "]];
+}
+
+- (void)_selfTestSortShortcuts {
+	selfTestStage = "Sort By shortcuts";
+	const NSEventModifierFlags sortFlags = NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand;
+	const unsigned short digitKeyCodes[] = { 18, 19, 20, 21 };
+	NSArray *columnKeys = [NSArray arrayWithObjects:NoteTitleColumnString, NoteLabelsColumnString, NoteDateModifiedColumnString, NoteDateCreatedColumnString, nil];
+	NSString *originalKey = [[[prefsController sortedTableColumnKey] copy] autorelease];
+	BOOL originalReversed = [prefsController tableIsReverseSorted];
+	
+	for (NSMenuItem *item in [[NSApp mainMenu] itemArray]) {
+		NSMenuItem *sortItem = [[item submenu] itemWithTag:98];
+		if (!sortItem) continue;
+		NSMutableArray *items = [NSMutableArray array];
+		for (NSMenuItem *option in [[sortItem submenu] itemArray])
+			[items addObject:[NSString stringWithFormat:@"%@ = %@%@", [option title],
+							  ([option keyEquivalentModifierMask] == sortFlags) ? @"ctrl-opt-cmd-" : @"other modifiers ", [option keyEquivalent]]];
+		SelfTestLog(@"sort shortcuts: Sort By menu before it is opened: %@", [items componentsJoinedByString:@", "]);
+	}
+	
+	[window makeKeyAndOrderFront:nil];
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[window makeFirstResponder:notesTableView];
+	SelfTestLog(@"sort shortcuts: at start %@", [self _selfTestSortDescription]);
+	for (NSUInteger i = 0; i < 4; i++) {
+		unichar digit = (unichar)('1' + i);
+		[self _selfTestPostKey:digit keyCode:digitKeyCodes[i] flags:sortFlags];
+		NSString *first = [self _selfTestSortDescription];
+		[self _selfTestPostKey:digit keyCode:digitKeyCodes[i] flags:sortFlags];
+		SelfTestLog(@"sort shortcuts: ctrl-opt-cmd-%C -> %@; again -> %@", digit, first, [self _selfTestSortDescription]);
+	}
+	
+	//the shortcuts work from the search field and the editor too
+	[window makeFirstResponder:field];
+	[self _selfTestPostKey:'1' keyCode:18 flags:sortFlags];
+	SelfTestLog(@"sort shortcuts: ctrl-opt-cmd-1 in the search field -> %@", [self _selfTestSortDescription]);
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:textView];
+	[self _selfTestPostKey:'3' keyCode:20 flags:sortFlags];
+	SelfTestLog(@"sort shortcuts: ctrl-opt-cmd-3 in the editor -> %@, editor still has focus: %@", [self _selfTestSortDescription],
+				[window firstResponder] == textView ? @"yes" : @"no");
+	
+	//put the sort back as it was
+	NSUInteger originalIndex = [columnKeys indexOfObject:originalKey];
+	if (originalIndex != NSNotFound) {
+		[self _selfTestPostKey:(unichar)('1' + originalIndex) keyCode:digitKeyCodes[originalIndex] flags:sortFlags];
+		if ([prefsController tableIsReverseSorted] != originalReversed)
+			[self _selfTestPostKey:(unichar)('1' + originalIndex) keyCode:digitKeyCodes[originalIndex] flags:sortFlags];
+	}
+	SelfTestLog(@"sort shortcuts: restored -> %@", [self _selfTestSortDescription]);
+	selfTestStage = "";
+}
+
+//⇧⌘K and ⌥⇧⌘K show the word and character counts, together in one label; with text selected they count the selection
+- (NSString*)_selfTestCountsDescription {
+	NSString *wordTitle = nil, *characterTitle = nil;
+	for (NSMenuItem *item in [[NSApp mainMenu] itemArray]) {
+		for (NSMenuItem *option in [[item submenu] itemArray]) {
+			if ([option action] == @selector(toggleWordCount:)) { [self validateMenuItem:option]; wordTitle = [option title]; }
+			if ([option action] == @selector(toggleCharacterCount:)) { [self validateMenuItem:option]; characterTitle = [option title]; }
+		}
+	}
+	id tokens = [wordCounter objectValue];
+	return [NSString stringWithFormat:@"label %@ \"%@\" (%lu token%@, width %.0f); menu: %@ / %@", [wordCounter isHidden] ? @"hidden" : @"shown",
+			[wordCounter stringValue], (unsigned long)([tokens isKindOfClass:[NSArray class]] ? [tokens count] : 1),
+			[tokens isKindOfClass:[NSArray class]] && [tokens count] == 1 ? @"" : @"s", NSWidth([wordCounter frame]), wordTitle, characterTitle];
+}
+
+- (NSString*)_selfTestCountsPlacement {
+	NSView *superview = [wordCounter superview];
+	return [NSString stringWithFormat:@"\"%@\" ends %.0f from the right of the %.0f-wide field view (label x %.0f to %.0f); field %.0f to %.0f",
+			[wordCounter stringValue], NSMaxX([superview bounds]) - NSMaxX([wordCounter frame]), NSWidth([superview bounds]),
+			NSMinX([wordCounter frame]), NSMaxX([wordCounter frame]), NSMinX([field frame]), NSMaxX([field frame])];
+}
+
+- (void)_selfTestCounts {
+	selfTestStage = "word and character counts";
+	const unsigned short kKeyCode = 40;
+	BOOL savedWordsHidden = [prefsController showWordCount], savedCharacters = [prefsController showCharacterCount];
+	[window makeKeyAndOrderFront:nil];
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:textView];
+	[self hideCounts:nil];
+	SelfTestSpin(0.3);
+	SelfTestLog(@"counts: both off -> %@", [self _selfTestCountsDescription]);
+	[self _selfTestPostKey:'K' keyCode:kKeyCode flags:NSEventModifierFlagShift | NSEventModifierFlagCommand];
+	SelfTestLog(@"counts: shift-cmd-K -> %@", [self _selfTestCountsDescription]);
+	[self _selfTestPostKey:'K' keyCode:kKeyCode flags:NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagCommand];
+	SelfTestLog(@"counts: opt-shift-cmd-K -> %@", [self _selfTestCountsDescription]);
+	
+	//a selection: the first three words, then the first paragraph, then two ranges at once
+	[textView setSelectedRange:NSMakeRange(0, [@"Always begin typing" length])];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: \"Always begin typing\" selected -> %@", [self _selfTestCountsDescription]);
+	[window display];
+	PrintSnapshotOfWindow(window, @"counts-selection");
+	NSRange firstParagraph = [[textView string] paragraphRangeForRange:NSMakeRange(0, 0)];
+	[textView setSelectedRange:firstParagraph];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: first paragraph selected (%lu characters with its line break) -> %@", (unsigned long)firstParagraph.length,
+				[self _selfTestCountsDescription]);
+	[textView setSelectedRanges:[NSArray arrayWithObjects:[NSValue valueWithRange:NSMakeRange(0, 6)], [NSValue valueWithRange:NSMakeRange(7, 5)], nil]];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: \"Always\" and \"begin\" selected -> %@", [self _selfTestCountsDescription]);
+	[textView setSelectedRange:NSMakeRange(0, 0)];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: nothing selected -> %@", [self _selfTestCountsDescription]);
+	[NSApp setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
+	[window display];
+	PrintSnapshotOfWindow(window, @"counts-dark");
+	//the search field's cursor shows against the dark field (it was black)
+	[window makeFirstResponder:field];
+	SelfTestSpin(0.3);
+	__block NSColor *cursorColor = nil;
+	[[window effectiveAppearance] performAsCurrentDrawingAppearance:^{
+		cursorColor = [[[(NSTextView*)[field currentEditor] insertionPointColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]] retain];
+	}];
+	SelfTestLog(@"dark mode: search field cursor color r=%.2f g=%.2f b=%.2f (was black)", [cursorColor redComponent], [cursorColor greenComponent], [cursorColor blueComponent]);
+	[cursorColor release];
+	[window makeFirstResponder:textView];
+	[NSApp setAppearance:nil];
+	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
+	
+	//counts in the thousands keep their separator in one token; an emoji and an accented letter are one character each
+	NSString *longText = [[@"" stringByPaddingToLength:1500 withString:@"word " startingAtIndex:0] stringByAppendingString:@"\ncafe\u0301 \U0001F600"];
+	NSAttributedString *body = [[[NSAttributedString alloc] initWithString:longText attributes:[prefsController noteBodyAttributes]] autorelease];
+	NoteObject *note = [[[NoteObject alloc] initWithNoteBody:body title:@"Counting test" delegate:notationController
+													  format:[notationController currentNoteStorageFormat] labels:nil] autorelease];
+	[notationController addNewNote:note];
+	[self searchForString:@"Counting test"];
+	SelfTestSpin(0.5);
+	[window makeFirstResponder:textView];
+	[textView setSelectedRange:NSMakeRange(0, 0)];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: 300 words and \"café 😀\" on a second line -> %@", [self _selfTestCountsDescription]);
+	[textView setSelectedRange:NSMakeRange(1501, [longText length] - 1501)];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: \"café 😀\" selected -> %@", [self _selfTestCountsDescription]);
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[notationController removeNote:note];
+	SelfTestSpin(0.3);
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:textView];
+	SelfTestSpin(0.2);
+	
+	[self _selfTestPostKey:'K' keyCode:kKeyCode flags:NSEventModifierFlagShift | NSEventModifierFlagCommand];
+	SelfTestLog(@"counts: shift-cmd-K again -> %@", [self _selfTestCountsDescription]);
+	[self _selfTestPostKey:'K' keyCode:kKeyCode flags:NSEventModifierFlagShift | NSEventModifierFlagCommand];
+	[wordCounter mouseDown:nil];
+	SelfTestSpin(0.2);
+	SelfTestLog(@"counts: shift-cmd-K, then a click on the label -> %@", [self _selfTestCountsDescription]);
+	
+	//the counts stay at the search field's right end through window resizes and hiding the field, with the counts
+	//updated in between (before the window's layout has caught up)
+	[self toggleWordCount:nil];
+	[self toggleCharacterCount:nil];
+	[notesTableView selectRowAndScroll:0];
+	[window makeFirstResponder:textView];
+	SelfTestSpin(0.3);
+	NSRect windowFrame = [window frame];
+	const CGFloat widthChanges[] = { -250.0, 0.0, -120.0, 180.0, 0.0 };
+	for (NSUInteger i = 0; i < sizeof(widthChanges) / sizeof(CGFloat); i++) {
+		NSRect resized = windowFrame;
+		resized.size.width += widthChanges[i];
+		[window setFrame:resized display:NO];
+		[textView setSelectedRange:NSMakeRange(0, 6)];
+		[textView setSelectedRange:NSMakeRange(0, 0)];
+		[[window contentView] layoutSubtreeIfNeeded];
+		SelfTestSpin(0.3);
+		SelfTestLog(@"counts: window %+.0f wide -> %@", widthChanges[i], [self _selfTestCountsPlacement]);
+	}
+	[self setDualFieldIsVisible:NO];
+	SelfTestSpin(0.3);
+	[notesTableView selectRowAndScroll:1];
+	SelfTestSpin(0.3);
+	[self setDualFieldIsVisible:YES];
+	[notesTableView selectRowAndScroll:0];
+	SelfTestSpin(0.5);
+	SelfTestLog(@"counts: search field hidden and shown with another note selected -> %@", [self _selfTestCountsPlacement]);
+	//hiding and showing nv27 (its global shortcut), with the counts updated while it's hidden
+	for (NSUInteger i = 0; i < 3; i++) {
+		[NSApp activateIgnoringOtherApps:YES];
+		[window makeKeyAndOrderFront:nil];
+		SelfTestSpin(0.3);
+		//the shortcut hides nv27 only while it's the active app, which it may not be on a test machine
+		[NSApp hide:nil];
+		SelfTestSpin(0.5);
+		BOOL wasHidden = [NSApp isHidden];
+		[notesTableView selectRowAndScroll:(i % 2) ? 0 : 1];
+		[self updateWordCount:YES];
+		SelfTestSpin(0.3);
+		[self toggleNVActivation:nil];
+		SelfTestSpin(0.8);
+		SelfTestLog(@"counts: nv27 %@ and shown again (%@) -> %@", wasHidden ? @"hidden" : @"NOT hidden", [NSApp isHidden] ? @"still hidden" : @"visible",
+					[self _selfTestCountsPlacement]);
+	}
+	[notesTableView selectRowAndScroll:0];
+	SelfTestSpin(0.3);
+	[window display];
+	PrintSnapshotOfWindow(window, @"counts-after-resizes");
+	[self hideCounts:nil];
+	
+	if (!savedWordsHidden) [self toggleWordCount:nil];
+	if (savedCharacters) [self toggleCharacterCount:nil];
 	selfTestStage = "";
 }
 
 static NSString *SelfTestVisibleNewlines(NSString *text) {
 	return [text stringByReplacingOccurrencesOfString:@"\n" withString:@"⏎"];
+}
+
+//⌥⇧⌘C copies the note as HTML (Markdown rendered as in the preview), or just the selected text while editing
+- (void)_selfTestCopyHTML {
+	selfTestStage = "Copy HTML";
+	const NSEventModifierFlags copyFlags = NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagCommand;
+	//blank lines between blocks carry over to the HTML (also after a list and a rule, which cmark counts its blank line
+	//into); a heading right above its paragraph stays right above it; footnotes come last
+	NSString *markdown = @"Some **bold** and *italic* text with a [link][1] & <angle> brackets.\nA second line.\n\n## A heading\nRight below it.\n\n- one\n- two\n\n---\n\n`code` and a footnote[^n].\n\n[1]: https://example.com\n\n[^n]: The footnote.\n\n- last";
+	NSAttributedString *body = [[[NSAttributedString alloc] initWithString:markdown attributes:[prefsController noteBodyAttributes]] autorelease];
+	NoteObject *note = [[[NoteObject alloc] initWithNoteBody:body title:@"Copy HTML test" delegate:notationController
+													  format:[notationController currentNoteStorageFormat] labels:nil] autorelease];
+	[notationController addNewNote:note];
+	[window makeKeyAndOrderFront:nil];
+	[self searchForString:@"Copy HTML test"];
+	SelfTestSpin(0.5);
+	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+	
+	[window makeFirstResponder:textView];
+	[textView setSelectedRange:NSMakeRange(0, 0)];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: editing, nothing selected -> types %@: %@", [[pasteboard types] componentsJoinedByString:@","], SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	
+	//the same HTML as the preview's, and as Save Preview HTML's without its template
+	SelfTestLog(@"copy HTML: same as the preview's HTML: %@",
+				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:[NSString xhtmlWithProcessedMultiMarkdown:markdown]] &&
+				[[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:[NSString stringWithProcessedMultiMarkdown:markdown]] ? @"yes" : @"NO");
+	
+	//heading ids: lowercased, punctuation dropped, a dash for each run of spaces
+	SelfTestLog(@"copy HTML: heading ids -> %@", SelfTestVisibleNewlines([NSString xhtmlWithProcessedMultiMarkdown:
+				@"# Heading 1\n\n## Ozu's films — a *list*\n\n###   Q&A  time  \n\n#### 東京物語"]));
+	
+	//a plain Markdown or Textile preview mode saved by nvALT becomes MultiMarkdown, the only mode
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	NSInteger savedPreviewMode = [defaults integerForKey:@"markupPreviewMode"];
+	NSMutableArray *migrated = [NSMutableArray array];
+	const NSInteger oldModes[] = { MarkdownPreview, TextilePreview, MultiMarkdownPreview };
+	for (NSUInteger i = 0; i < 3; i++) {
+		[defaults setInteger:oldModes[i] forKey:@"markupPreviewMode"];
+		[self loadPreviewMode];
+		[migrated addObject:[NSString stringWithFormat:@"%ld -> %ld (saved %ld)", (long)oldModes[i], (long)currentPreviewMode,
+							 (long)[defaults integerForKey:@"markupPreviewMode"]]];
+	}
+	[defaults setInteger:savedPreviewMode forKey:@"markupPreviewMode"];
+	[self loadPreviewMode];
+	SelfTestLog(@"copy HTML: saved preview modes (MultiMarkdown is %d): %@", MultiMarkdownPreview, [migrated componentsJoinedByString:@", "]);
+	
+	//a selection with a reference link, and one with a footnote, whose definitions are further down the note
+	NSString *firstLine = @"Some **bold** and *italic* text with a [link][1] & <angle> brackets.";
+	[textView setSelectedRange:[[textView string] rangeOfString:firstLine]];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: first line selected -> %@", SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	[textView setSelectedRange:[[textView string] rangeOfString:@"`code` and a footnote[^n]."]];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: footnote sentence selected -> %@", SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	
+	NSRange bold = [[textView string] rangeOfString:@"**bold** and *italic*"];
+	[textView setSelectedRange:bold];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: \"**bold** and *italic*\" selected -> %@", SelfTestVisibleNewlines([pasteboard stringForType:NSPasteboardTypeString]));
+	
+	[window makeFirstResponder:notesTableView];
+	[pasteboard clearContents];
+	[self _selfTestPostKey:'C' keyCode:8 flags:copyFlags];
+	SelfTestLog(@"copy HTML: from the notes list (the editor's selection is ignored) -> %lu characters, starts %@",
+				(unsigned long)[[pasteboard stringForType:NSPasteboardTypeString] length],
+				SelfTestVisibleNewlines([[pasteboard stringForType:NSPasteboardTypeString] substringToIndex:MIN((NSUInteger)40, [[pasteboard stringForType:NSPasteboardTypeString] length])]));
+	
+	NSMenuItem *editMenuItem = nil, *contextItem = nil;
+	for (NSMenuItem *item in [[NSApp mainMenu] itemArray])
+		for (NSMenuItem *option in [[item submenu] itemArray]) if ([option action] == @selector(copyNoteHTML:)) editMenuItem = option;
+	for (NSMenuItem *option in [[notesTableView defaultNoteCommandsMenuWithTarget:self] itemArray]) if ([option action] == @selector(copyNoteHTML:)) contextItem = option;
+	SelfTestLog(@"copy HTML: menu item \"%@\" in %@ (%@%@), enabled with a note: %d; notes list menu: %@",
+				[editMenuItem title], [[editMenuItem menu] title], [editMenuItem keyEquivalentModifierMask] == (NSEventModifierFlagOption | NSEventModifierFlagCommand) ? @"opt-cmd-" : @"other-",
+				[editMenuItem keyEquivalent], [self validateMenuItem:editMenuItem], contextItem ? [contextItem title] : @"(none)");
+	[self searchForString:@""];
+	SelfTestSpin(0.3);
+	[notesTableView deselectAll:nil];
+	SelfTestSpin(0.3);
+	SelfTestLog(@"copy HTML: enabled with no note: %d", [self validateMenuItem:editMenuItem]);
+	[notationController removeNote:note];
+	SelfTestSpin(0.3);
+	selfTestStage = "";
 }
 
 //Return on an empty list item ends the list; ⌘B/⌘I/⌘Y add Markdown with Markdown completion on, the default

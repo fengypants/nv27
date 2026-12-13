@@ -26,7 +26,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 
 ## 搜索和创建笔记
 
-| ↓ | 在搜索栏中：转到列表中的第一个笔记 |
+| ↑ ↓ | 在搜索栏中：上下移动一条笔记并转到笔记列表 |
 | ⌘↑ ⌘↓ | 列表中的第一个或最后一个笔记 |
 | fn← fn→ | 在笔记列表中：第一个或最后一个笔记（或 Home、End） |
 | fn↑ fn↓ | 在笔记列表中：向上或向下翻页（或 Page Up、Page Down） |
@@ -35,6 +35,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 ## 笔记
 
 | ⌥⌘C | 拷贝笔记的链接 |
+| ⌥⇧⌘C | 将笔记拷贝为 HTML，Markdown 按预览中的方式转换；编辑时如有选中文本，则只拷贝所选内容 |
 | ⇧⌘R | 在 Finder 中显示 |
 | ⇧⌘P | 页面设置 |
 
@@ -96,7 +97,9 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 | ⌥⌘1 | B/W 配色方案 |
 | ⌥⌘2 | Low Contrast 配色方案 |
 | ⌥⌘3 | 用户配色方案（User Scheme） |
-| ⇧⌘K | 显示或隐藏字数统计 |
+| ⌃⌥⌘1 – ⌃⌥⌘4 | 按标题、标签、修改日期或添加日期排列；再按一次可反转顺序 |
+| ⇧⌘K | 显示或隐藏字数统计；选中文本时只统计所选内容 |
+| ⌥⇧⌘K | 显示或隐藏字符数统计（包括空格，不包括换行） |
 | ⌥⌘P | 在列表中显示或隐藏笔记预览 |
 
 ## 任何时候

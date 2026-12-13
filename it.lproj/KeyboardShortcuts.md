@@ -26,7 +26,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 
 ## Cercare e creare note
 
-| ↓ | Nel campo di ricerca: passa alla prima nota dell’elenco |
+| ↑ ↓ | Nel campo di ricerca: sale o scende di una nota e passa all’elenco delle note |
 | ⌘↑ ⌘↓ | Prima o ultima nota dell’elenco |
 | fn← fn→ | Nell’elenco delle note: prima o ultima nota (oppure Home, End) |
 | fn↑ fn↓ | Nell’elenco delle note: pagina precedente o successiva (oppure Page Up, Page Down) |
@@ -35,6 +35,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 ## Note
 
 | ⌥⌘C | Copia il link della nota |
+| ⌥⇧⌘C | Copia la nota in HTML, con il Markdown convertito come nell’anteprima; durante la modifica, solo il testo selezionato se presente |
 | ⇧⌘R | Mostra nel Finder |
 | ⇧⌘P | Formato di stampa |
 
@@ -96,7 +97,9 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 | ⌥⌘1 | Schema colori B/W |
 | ⌥⌘2 | Schema colori Low Contrast |
 | ⌥⌘3 | Schema colori dell’utente (User Scheme) |
-| ⇧⌘K | Mostra o nasconde il conteggio delle parole |
+| ⌃⌥⌘1 – ⌃⌥⌘4 | Ordina per titolo, etichette, data modifica o data inserimento; premi di nuovo per invertire l’ordine |
+| ⇧⌘K | Mostra o nasconde il conteggio delle parole; con del testo selezionato, conta solo la selezione |
+| ⌥⇧⌘K | Mostra o nasconde il conteggio dei caratteri (spazi inclusi, a capo esclusi) |
 | ⌥⌘P | Mostra o nasconde l’anteprima delle note nell’elenco |
 
 ## Ovunque

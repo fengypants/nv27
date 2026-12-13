@@ -1,5 +1,29 @@
 # nv27 release notes
 
+## 1.0.6
+
+Copy HTML, a character count, Sort By shortcuts, and arrow keys that move from the note your typing selected. To update, quit nv27 and replace nv27.app in Applications with the one from **nv27-arm64.zip**; your notes and settings are kept.
+
+### New
+
+- **Copy HTML (⌥⇧⌘C)**, in the Edit menu after Copy URL and in the notes list's contextual menu, puts the note on the clipboard as HTML, with Markdown converted as Save Preview HTML does (without the page template). While you're editing, it copies just the selected text if there is any, and reference links and footnotes in the selection still work. You get the HTML's source as text, for pasting into a web page or another HTML editor.
+- **Show Character Count (⌥⇧⌘K)**, in the View menu next to Show Word Count (⇧⌘K). The two counts share one label at the end of the search field: "169 words · 878 characters" with both on. Characters are counted as you see them (an emoji or an accented letter is one), spaces included, line breaks not.
+- **Counts for selected text:** with text selected in a note, the word and character counts are for the selection.
+- **Sort By shortcuts:** ⌃⌥⌘1 to ⌃⌥⌘4 sort the notes list by Title, Tags, Date Modified or Date Added, as Finder does. Pressing the current one again reverses the order.
+
+### Changed
+
+- **↓ and ↑ in the search field** move from the note your typing selected, to the next note or the one before (the first note when none is selected), and put focus in the notes list. In 1.0.3 to 1.0.5, ↓ always went to the first note and ↑ stayed in the search field.
+- **Heading ids have a dash for each run of spaces:** "Heading 1" gets `id="heading-1"`, not `heading1`, in the preview, Save Preview HTML and Copy HTML. Update any links you wrote to the old form, such as `(#heading1)`.
+- **The HTML keeps your note's blank lines between blocks,** so the preview's HTML source, saved HTML and copied HTML read like the note. The preview itself looks the same.
+- **MultiMarkdown is the only preview mode.** nvALT's plain Markdown mode had no menu item, but a setting saved by an older version still turned it on, and Save Preview HTML then converted differently from the preview. Such a setting now switches to MultiMarkdown.
+- **The word count is translated** in all six languages (it was in English everywhere), and its numbers use your system's grouping, as in "1,506".
+
+### Fixed
+
+- **The search field's cursor is visible in Dark Mode.** It was black on the dark field; it now uses your accent color.
+- **The word count could be cut off at the end of the search field** until nv27 was relaunched. It now stays in place, and comes back into place the next time you switch notes, type or select text.
+
 ## 1.0.5
 
 Pasting and styling that match how notes are saved, and a long-standing display fix. To update, quit nv27 and replace nv27.app in Applications with the one from **nv27-arm64.zip**; your notes and settings are kept.

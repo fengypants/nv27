@@ -35,15 +35,15 @@
 @class ETScrollView;
 @class ETNoteScrollView;
 
-#ifndef MarkdownPreview
-#define MarkdownPreview 13371
-#endif
-
 #ifndef MultiMarkdownPreview
 #define MultiMarkdownPreview 13372
 #endif
 
-//no longer offered; kept so a saved Textile preference can be migrated
+//no longer offered; kept so a saved plain Markdown or Textile preference can be migrated
+#ifndef MarkdownPreview
+#define MarkdownPreview 13371
+#endif
+
 #ifndef TextilePreview
 #define TextilePreview 13373
 #endif
@@ -134,6 +134,9 @@ void outletObjectAwoke(id sender);
 - (IBAction)renameNote:(id)sender;
 - (IBAction)deleteNote:(id)sender;
 - (IBAction)copyNoteLink:(id)sender;
+- (IBAction)copyNoteHTML:(id)sender;
+- (void)loadPreviewMode;
+- (NSString*)noteHTMLForCopying;
 - (IBAction)exportNote:(id)sender;
 - (IBAction)revealNote:(id)sender;
 - (IBAction)editNoteExternally:(id)sender;
@@ -209,6 +212,10 @@ void outletObjectAwoke(id sender);
 - (void)ensurePreviewIsVisible;
 - (void)resetModTimers:(NSNotification *)notification;
 - (IBAction)toggleWordCount:(id)sender;
+- (IBAction)toggleCharacterCount:(id)sender;
+- (IBAction)hideCounts:(id)sender;
+- (BOOL)countsAreShown;
+- (void)placeCounts;
 - (void)popWordCount:(BOOL)showIt;
 - (void)popPreview:(BOOL)showIt;
 - (IBAction)previewNoteWithMarked:(id)sender;

@@ -26,7 +26,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 
 ## Suchen und Notizen anlegen
 
-| ↓ | Im Suchfeld: zur ersten Notiz der Liste wechseln |
+| ↑ ↓ | Im Suchfeld: eine Notiz nach oben oder unten und in die Notizliste wechseln |
 | ⌘↑ ⌘↓ | Erste bzw. letzte Notiz der Liste |
 | fn← fn→ | In der Notizliste: erste bzw. letzte Notiz (oder Home, End) |
 | fn↑ fn↓ | In der Notizliste: eine Seite nach oben bzw. unten (oder Page Up, Page Down) |
@@ -35,6 +35,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 ## Notizen
 
 | ⌥⌘C | Link zur Notiz kopieren |
+| ⌥⇧⌘C | Notiz als HTML kopieren, Markdown wie in der Vorschau umgewandelt; beim Bearbeiten nur den ausgewählten Text, falls vorhanden |
 | ⇧⌘R | Im Finder anzeigen |
 | ⇧⌘P | Seite einrichten |
 
@@ -96,7 +97,9 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 | ⌥⌘1 | Farbschema B/W |
 | ⌥⌘2 | Farbschema „Niedriger Kontrast“ |
 | ⌥⌘3 | Nutzer-Farbschema |
-| ⇧⌘K | Wortanzahl ein- oder ausblenden |
+| ⌃⌥⌘1 – ⌃⌥⌘4 | Sortieren nach Titel, Etikett, geändert am oder zugefügt am; erneut drücken kehrt die Reihenfolge um |
+| ⇧⌘K | Wortanzahl ein- oder ausblenden; ist Text ausgewählt, wird nur die Auswahl gezählt |
+| ⌥⇧⌘K | Zeichenanzahl ein- oder ausblenden (Leerzeichen zählen mit, Zeilenumbrüche nicht) |
 | ⌥⌘P | Notizvorschau in der Liste ein- oder ausblenden |
 
 ## Überall

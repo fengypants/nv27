@@ -34,7 +34,7 @@ change them too when a shortcut changes.
 
 ## Searching and creating notes
 
-| ↓ | In the search field: go to the first note in the list |
+| ↑ ↓ | In the search field: move up or down a note and into the notes list |
 | ⌘↑ ⌘↓ | First or last note in the list |
 | fn← fn→ | In the notes list: first or last note (or Home, End) |
 | fn↑ fn↓ | In the notes list: up or down a page (or Page Up, Page Down) |
@@ -43,6 +43,7 @@ change them too when a shortcut changes.
 ## Notes
 
 | ⌥⌘C | Copy the note's link |
+| ⌥⇧⌘C | Copy the note as HTML, with Markdown rendered as in the preview; while editing, just the selected text if there is any |
 | ⇧⌘R | Show in Finder |
 | ⇧⌘P | Page Setup |
 
@@ -104,7 +105,9 @@ change them too when a shortcut changes.
 | ⌥⌘1 | B/W color scheme |
 | ⌥⌘2 | Low Contrast color scheme |
 | ⌥⌘3 | User color scheme |
-| ⇧⌘K | Show or hide the word count |
+| ⌃⌥⌘1 – ⌃⌥⌘4 | Sort by Title, Tags, Date Modified or Date Added; press again to reverse the order |
+| ⇧⌘K | Show or hide the word count; with text selected, the counts are for the selection |
+| ⌥⇧⌘K | Show or hide the character count (spaces count, line breaks don’t) |
 | ⌥⌘P | Show or hide note previews in the list |
 
 ## Anywhere

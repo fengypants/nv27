@@ -40,6 +40,7 @@
 #import "DFView.h"
 #import "ETContentView.h"
 #import "PreviewController.h"
+#import "NSString_MultiMarkdown.h"
 #import "ETClipView.h"
 //#import "ETScrollView.h"
 #import "NSFileManager+DirectoryLocations.h"
@@ -68,6 +69,7 @@
 NSWindow *normalWindow;
 NSInteger ModFlagger;
 NSInteger popped;
+static BOOL countsShowSelection = NO; //the word and character counts are for selected text
 BOOL splitViewAwoke;
 
 
@@ -237,17 +239,7 @@ BOOL splitViewAwoke;
 		[self setUpStatusBarItem];
 	}
 	
-	currentPreviewMode = [[NSUserDefaults standardUserDefaults] integerForKey:@"markupPreviewMode"];
-    if (currentPreviewMode == TextilePreview) {
-        //Textile support was removed; carry anyone who used it over to MultiMarkdown
-        currentPreviewMode = MultiMarkdownPreview;
-        [[NSUserDefaults standardUserDefaults] setInteger:currentPreviewMode forKey:@"markupPreviewMode"];
-    }
-    if (currentPreviewMode == MarkdownPreview) {
-        [multiMarkdownPreview setState:NSOnState];
-    } else if (currentPreviewMode == MultiMarkdownPreview) {
-        [multiMarkdownPreview setState:NSOnState];
-    }
+	[self loadPreviewMode];
 
 	
 	outletObjectAwoke(self);
@@ -369,7 +361,7 @@ void outletObjectAwoke(id sender) {
         [statBarMenu insertItem:theMenuItem atIndex:14];
         [theMenuItem release];
     }
-    [wordCounter setHidden:[prefsController showWordCount]];
+    [wordCounter setHidden:![self countsAreShown]];
 
 	//
 	[NSApp setServicesProvider:self];
@@ -396,6 +388,12 @@ void outletObjectAwoke(id sender) {
 	//on tiger dualfield is often not ready to add tracking tracks until this point:
 	
 	[field setTrackingRect];
+	
+	//build the View menu's Columns and Sort By submenus now, so Sort By's shortcuts work before the menu is first opened
+	for (NSMenuItem *item in [[NSApp mainMenu] itemArray]) {
+		if ([[item submenu] delegate] == (id)notesTableView) [notesTableView menuNeedsUpdate:[item submenu]];
+	}
+	
     NSDate *before = [NSDate date];
 	prefsWindowController = [[PrefsWindowController alloc] init];
 	
@@ -591,7 +589,7 @@ terminateApp:
 	NSInteger numberSelected = [notesTableView numberOfSelectedRows];
 	NSInteger tag = [menuItem tag];
     
-    if ((tag == MarkdownPreview) || (tag == MultiMarkdownPreview)) {
+    if (tag == MultiMarkdownPreview) {
         // Allow only one Preview mode to be selected at every one time
         [menuItem setState:((tag == currentPreviewMode) ? NSOnState : NSOffState)];
         return YES;
@@ -610,6 +608,10 @@ terminateApp:
 	} else if (selector == @selector(revealNote:)) {
         
 		return (numberSelected == 1) && [notationController currentNoteStorageFormat] != SingleDatabaseFormat;
+		
+	} else if (selector == @selector(copyNoteHTML:)) {
+		
+		return currentNote != nil;
 		
         //	} else if (selector == @selector(openFileInEditor:)) {
         //		NSString *defApp = [prefsController textEditor];
@@ -636,6 +638,10 @@ terminateApp:
         //shows or hides part of the window, so the title changes (as View > Show/Hide Sidebar does) rather than a checkmark
         [menuItem setTitle:[prefsController showWordCount] ? NSLocalizedString(@"Show Word Count", @"menu item title for showing the word count") :
          NSLocalizedString(@"Hide Word Count", @"menu item title for hiding the word count")];
+        [menuItem setState:NSControlStateValueOff];
+	} else if (selector == @selector(toggleCharacterCount:)) {
+        [menuItem setTitle:[prefsController showCharacterCount] ? NSLocalizedString(@"Hide Character Count", @"menu item title for hiding the character count") :
+         NSLocalizedString(@"Show Character Count", @"menu item title for showing the character count")];
         [menuItem setState:NSControlStateValueOff];
 	} else if (selector == @selector(toggleCollapse:)) {
         if ([notesSubview isCollapsed]) {
@@ -871,6 +877,57 @@ terminateApp:
             [notationController removeNotesAtIndexes:indexes];
 		}
 	}
+}
+
+//the note as HTML, or just the text selected in it while editing: the preview's HTML, as Save Preview HTML saves it
+//without a page template; it goes on the clipboard as text
+- (NSString*)noteHTMLForCopying {
+	if (!currentNote) return nil;
+	NSString *note = [[textView textStorage] string], *text = note;
+	if ([window firstResponder] == textView) {
+		NSMutableArray *pieces = [NSMutableArray array];
+		for (NSValue *value in [textView selectedRanges]) {
+			NSRange range = [value rangeValue];
+			if (range.length && NSMaxRange(range) <= [note length]) [pieces addObject:[note substringWithRange:range]];
+		}
+		if ([pieces count]) {
+			text = [pieces componentsJoinedByString:@"\n\n"];
+			//the note's link and footnote definitions ("[1]: https://…", "[^1]: …"), so the selection's reference links
+			//and footnotes come out as in the preview; definitions make no HTML of their own, unused footnotes are left out
+			static NSRegularExpression *definitionExpression = nil;
+			if (!definitionExpression)
+				definitionExpression = [[NSRegularExpression alloc] initWithPattern:@"^ {0,3}\\[[^\\]\\n]+\\]:.*(?:\\n[ \\t]+\\S.*)*"
+																			 options:NSRegularExpressionAnchorsMatchLines error:NULL];
+			NSMutableArray *definitions = [NSMutableArray array];
+			for (NSTextCheckingResult *match in [definitionExpression matchesInString:note options:0 range:NSMakeRange(0, [note length])]) {
+				NSString *definition = [note substringWithRange:[match range]];
+				if ([text rangeOfString:definition].location == NSNotFound) [definitions addObject:definition];
+			}
+			if ([definitions count]) text = [NSString stringWithFormat:@"%@\n\n%@", text, [definitions componentsJoinedByString:@"\n\n"]];
+		}
+	}
+	return [NSString xhtmlWithProcessedMultiMarkdown:text];
+}
+
+- (IBAction)copyNoteHTML:(id)sender {
+	NSString *html = [self noteHTMLForCopying];
+	if (!html) {
+		NSBeep();
+		return;
+	}
+	[html copyItemToPasteboard:nil];
+}
+
+//MultiMarkdown is the only preview mode: Textile was removed, and plain Markdown (left from nvALT, which had no menu
+//item for it by then) used the same converter without curly quotes, heading ids and hidden metadata; carry anyone
+//left with either over to MultiMarkdown
+- (void)loadPreviewMode {
+	currentPreviewMode = [[NSUserDefaults standardUserDefaults] integerForKey:@"markupPreviewMode"];
+	if (currentPreviewMode != MultiMarkdownPreview) {
+		currentPreviewMode = MultiMarkdownPreview;
+		[[NSUserDefaults standardUserDefaults] setInteger:currentPreviewMode forKey:@"markupPreviewMode"];
+	}
+	[multiMarkdownPreview setState:NSOnState];
 }
 
 - (IBAction)copyNoteLink:(id)sender {
@@ -1192,11 +1249,14 @@ terminateApp:
 		if (command == @selector(deleteBackward:))
 			return NO;
 		
-		if (command == @selector(moveDown:) && [notesTableView numberOfRows] > 0) {
-			//the down arrow goes into the notes list, at its first note. Typing the start of a note's title selects that
-			//note, which needn't be first (notes mentioning the text elsewhere can sort above it); moving down from it,
-			//or going to it, looked like skipping the notes above
-			[notesTableView selectRowAndScroll:0];
+		if ((command == @selector(moveDown:) || command == @selector(moveUp:)) && [notesTableView numberOfRows] > 0) {
+			//↓ and ↑ go into the notes list: one row on or back from the selected note (typing a title's start selects
+			//that note), or the first note when none is; the list then has focus for ↑ ↓ and the rest
+			NSInteger row = [notesTableView selectedRow];
+			if (row < 0) row = 0;
+			else if (command == @selector(moveDown:)) row = MIN(row + 1, [notesTableView numberOfRows] - 1);
+			else row = MAX(row - 1, 0);
+			[notesTableView selectRowAndScroll:row];
 			[window makeFirstResponder:notesTableView];
 			return YES;
 		}
@@ -1494,8 +1554,9 @@ terminateApp:
 		[self performSelector:@selector(setTableAllowsMultipleSelection) withObject:nil afterDelay:0];
 	}
     
-	if ([window firstResponder] != notesTableView) {
+	if ([window firstResponder] != notesTableView && (type == NSLeftMouseDragged || type == NSLeftMouseDown)) {
 		//occasionally changing multiple selection ability in-between selecting multiple items causes total deselection
+		//(only for mouse selections: the arrow keys in the search field change the selection too, and focus stays there)
 		[window makeFirstResponder:notesTableView];
 	}
 	
@@ -1634,7 +1695,7 @@ terminateApp:
 	//BOOL enable = /*numberSelected != 1;*/ state;
     
 	[self postTextUpdate];
-    [self updateWordCount:![prefsController showWordCount]];
+    [self updateWordCount:![wordCounter isHidden]];
 	[textView setHidden:state];
 	[editorStatusView setHidden:!state];
 	
@@ -1678,7 +1739,7 @@ terminateApp:
 		//restore string
 		[[textView textStorage] setAttributedString:[note contentString]];
 		[self postTextUpdate];
-		[self updateWordCount:(![prefsController showWordCount])];
+		[self updateWordCount:![wordCounter isHidden]];
 		//[textView setAutomaticallySelectedRange:NSMakeRange(0,0)];
 		
 		//highlight terms--delay this, too
@@ -1713,7 +1774,7 @@ terminateApp:
 	if (textObject == textView) {
 		[currentNote setContentString:[textView textStorage]];
 		[self postTextUpdate];
-		[self updateWordCount:(![prefsController showWordCount])];
+		[self updateWordCount:![wordCounter isHidden]];
         if (IsLionOrLater) {
             [[NSNotificationCenter defaultCenter] postNotificationName:@"TextFindContextShouldUpdate" object:self];
         }
@@ -2057,7 +2118,7 @@ terminateApp:
             }
         }
 		[self postTextUpdate];
-		[self updateWordCount:(![prefsController showWordCount])];
+		[self updateWordCount:![wordCounter isHidden]];
 	}
 }
 
@@ -2548,6 +2609,7 @@ terminateApp:
 	CGFloat height = [dualFieldItem minSize].height;
 	[dualFieldItem setMinSize:NSMakeSize(width, height)];
 	[dualFieldItem setMaxSize:NSMakeSize(width, height)];
+	[self placeCounts];
 }
 
 - (void)setDualFieldInView {
@@ -2575,6 +2637,7 @@ terminateApp:
 	dsvFrame.origin.x =roundf(wSize.width *0.005);
 	[dualSV setFrame:dsvFrame];
 	[dualFieldView addSubview:dualSV];
+	[self placeCounts];
     [field setNextKeyView:textView];
     [textView setNextKeyView:field];
     [self setDualFieldIsVisible:[self dualFieldIsVisible]];
@@ -3026,29 +3089,98 @@ static NSColor *SchemeColor(NSInteger scheme, BOOL background, BOOL dark) {
     
 #pragma mark control/opt key hold down to pop word count/preview window
     
-    - (void)updateWordCount:(BOOL)doIt{
-        if (doIt) {            
-            NSUInteger theCount = [[[textView textStorage] words] count];
-
-            if (theCount > 0) {
-                [wordCounter setStringValue:[[NSString stringWithFormat:@"%lu", (unsigned long)theCount] stringByAppendingString:@" words"]];
-            }else {
-                [wordCounter setStringValue:@""];
+    //the label shows the word count, the character count or both (just the words while it pops up with the Option key)
+    - (BOOL)countsAreShown {
+        return ![prefsController showWordCount] || [prefsController showCharacterCount];
+    }
+    
+    static NSString *CountString(NSUInteger count, NSString *one, NSString *many) {
+        return count == 1 ? one : [NSString stringWithFormat:many,
+                                   [NSNumberFormatter localizedStringFromNumber:[NSNumber numberWithUnsignedInteger:count] numberStyle:NSNumberFormatterDecimalStyle]];
+    }
+    
+    - (NSString*)countsString {
+        NSString *text = [textView string];
+        if (![text length]) return @"";
+        BOOL showsCharacters = [prefsController showCharacterCount];
+        BOOL showsWords = ![prefsController showWordCount] || !showsCharacters;
+        
+        //with text selected, count just the selection (all of it, when several ranges are selected)
+        NSMutableArray *ranges = [NSMutableArray array];
+        for (NSValue *value in [textView selectedRanges]) {
+            if ([value rangeValue].length && NSMaxRange([value rangeValue]) <= [text length]) [ranges addObject:value];
+        }
+        countsShowSelection = [ranges count] > 0;
+        if (!countsShowSelection) [ranges addObject:[NSValue valueWithRange:NSMakeRange(0, [text length])]];
+        
+        __block NSUInteger words = 0, characters = 0;
+        for (NSValue *value in ranges) {
+            if (showsWords) {
+                [text enumerateSubstringsInRange:[value rangeValue] options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
+                                      usingBlock:^(NSString *substring, NSRange range, NSRange enclosingRange, BOOL *stop) { words++; }];
+            }
+            if (showsCharacters) {
+                //characters as you see them (an emoji or an accented letter is one), spaces included, line breaks not
+                [text enumerateSubstringsInRange:[value rangeValue] options:NSStringEnumerationByComposedCharacterSequences | NSStringEnumerationSubstringNotRequired
+                                      usingBlock:^(NSString *substring, NSRange range, NSRange enclosingRange, BOOL *stop) {
+                    unichar c = [text characterAtIndex:range.location];
+                    if (c != '\n' && c != '\r' && c != 0x2028 && c != 0x2029) characters++;
+                }];
             }
         }
+        NSMutableArray *parts = [NSMutableArray array];
+        if (showsWords) [parts addObject:CountString(words, NSLocalizedString(@"1 word", @"word count of one"),
+                                                     NSLocalizedString(@"%@ words", @"word count; %@ is the number"))];
+        if (showsCharacters) [parts addObject:CountString(characters, NSLocalizedString(@"1 character", @"character count of one"),
+                                                          NSLocalizedString(@"%@ characters", @"character count; %@ is the number"))];
+        return [parts componentsJoinedByString:@" · "];
+    }
+    
+    //the counts end this far from the search field's right edge, just left of its clear button (as laid out in MainMenu.xib)
+    static const CGFloat kCountsRightMargin = 30.0;
+    
+    //as wide as its text, so it covers as little of the search field as it can, and placed from the field's own width
+    //every time: the field is resized with the window (and moved for full screen), so a position kept from before could
+    //leave the counts partly past the field's end
+    - (void)placeCounts {
+        NSView *superview = [wordCounter superview];
+        if (!superview) return;
+        NSRect frame = [wordCounter frame];
+        CGFloat width = [[wordCounter stringValue] length] ? ceil([[wordCounter cell] cellSize].width) + 4.0 : 0.0;
+        NSRect placed = NSMakeRect(NSMaxX([superview bounds]) - kCountsRightMargin - width, NSMinY(frame), width, NSHeight(frame));
+        if (!NSEqualRects(placed, frame)) {
+            [superview setNeedsDisplayInRect:frame];
+            [wordCounter setFrame:placed];
+            [superview setNeedsDisplayInRect:placed];
+        }
+    }
+    
+    - (void)updateWordCount:(BOOL)doIt{
+        if (doIt) {
+            [wordCounter setStringValue:[self countsString]];
+            [self placeCounts];
+        }
+    }
+    
+    - (void)textViewDidChangeSelection:(NSNotification *)aNotification {
+        //recount when text is selected, and once more when it no longer is
+        if ([aNotification object] != textView || [wordCounter isHidden]) return;
+        BOOL hasSelection = NO;
+        for (NSValue *value in [textView selectedRanges]) if ([value rangeValue].length) hasSelection = YES;
+        if (hasSelection || countsShowSelection) [self updateWordCount:YES];
     }
     
     - (void)popWordCount:(BOOL)showIt{
         NSUInteger curEv=[[NSApp currentEvent] type];
         if ((curEv==NSFlagsChanged)||(curEv==NSMouseMoved)||(curEv==NSMouseEntered)||(curEv==NSMouseExited)||(curEv==NSScrollWheel)){
             if (showIt) {
-                if (([wordCounter isHidden])&&([prefsController showWordCount])) {
+                if (([wordCounter isHidden])&&(![self countsAreShown])) {
                     [self updateWordCount:YES];
                     [wordCounter setHidden:NO];
                     popped=1;
                 }
             }else {
-                if ((![wordCounter isHidden])&&([prefsController showWordCount])) {
+                if ((![wordCounter isHidden])&&(![self countsAreShown])) {
                     [wordCounter setHidden:YES];
                     [wordCounter setStringValue:@""];
                     popped=0;
@@ -3057,11 +3189,8 @@ static NSColor *SchemeColor(NSInteger scheme, BOOL background, BOOL dark) {
         }
     }
     
-    - (IBAction)toggleWordCount:(id)sender{
-        //the ShowWordCount default is YES while the word count is hidden (it then only pops up while a modifier key is held)
-        BOOL show = [prefsController showWordCount];
-        [prefsController setShowWordCount:!show];
-        if (show) {
+    - (void)_showOrHideCounts {
+        if ([self countsAreShown]) {
             [self updateWordCount:YES];
             [wordCounter setHidden:NO];
             popped=1;
@@ -3070,6 +3199,24 @@ static NSColor *SchemeColor(NSInteger scheme, BOOL background, BOOL dark) {
             [wordCounter setStringValue:@""];
             popped=0;
         }
+    }
+    
+    - (IBAction)toggleWordCount:(id)sender{
+        //the ShowWordCount default is YES while the word count is hidden (it then only pops up while a modifier key is held)
+        [prefsController setShowWordCount:![prefsController showWordCount]];
+        [self _showOrHideCounts];
+    }
+    
+    - (IBAction)toggleCharacterCount:(id)sender {
+        [prefsController setShowCharacterCount:![prefsController showCharacterCount]];
+        [self _showOrHideCounts];
+    }
+    
+    //clicking the counts hides them
+    - (IBAction)hideCounts:(id)sender {
+        [prefsController setShowWordCount:YES];
+        [prefsController setShowCharacterCount:NO];
+        [self _showOrHideCounts];
     }
     
     - (void)flagsChanged:(NSEvent *)theEvent{
@@ -3260,7 +3407,9 @@ static NSColor *SchemeColor(NSInteger scheme, BOOL background, BOOL dark) {
         }else {//if (client==field) {
 //            [theFieldEditor setDrawsBackground:NO];
 //            [theFieldEditor setSelectedTextAttributes:[NSDictionary dictionaryWithObjectsAndKeys:[NSColor selectedTextBackgroundColor], NSBackgroundColorAttributeName, nil]];
-            [theFieldEditor setInsertionPointColor:[NSColor blackColor]];
+            //the system's cursor color (your accent color), which suits the search field in Light and Dark Mode; this
+            //was black, close to invisible on the dark search field
+            [theFieldEditor setInsertionPointColor:[NSColor textInsertionPointColor]];
         }
         // NSLog(@"window first is :%@",[window firstResponder]);
         //NSLog(@"client is :%@",client);

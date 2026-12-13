@@ -26,7 +26,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 
 ## Pesquisar e criar notas
 
-| ↓ | No campo de pesquisa: passa para a primeira nota da lista |
+| ↑ ↓ | No campo de pesquisa: sobe ou desce uma nota e passa para a lista de notas |
 | ⌘↑ ⌘↓ | Primeira ou última nota da lista |
 | fn← fn→ | Na lista de notas: primeira ou última nota (ou Home, End) |
 | fn↑ fn↓ | Na lista de notas: página anterior ou seguinte (ou Page Up, Page Down) |
@@ -35,6 +35,7 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 ## Notas
 
 | ⌥⌘C | Copia a ligação da nota |
+| ⌥⇧⌘C | Copia a nota em HTML, com o Markdown convertido como na pré-visualização; ao editar, apenas o texto selecionado, se houver |
 | ⇧⌘R | Mostra no Finder |
 | ⇧⌘P | Configuração de página |
 
@@ -96,7 +97,9 @@ Translation of en.lproj/KeyboardShortcuts.md (see the notes there): the same row
 | ⌥⌘1 | Esquema de cores B/W |
 | ⌥⌘2 | Esquema de cores Low Contrast |
 | ⌥⌘3 | Esquema de cores do utilizador (User Scheme) |
-| ⇧⌘K | Mostra ou oculta a contagem de palavras |
+| ⌃⌥⌘1 – ⌃⌥⌘4 | Organizar por título, etiquetas, data de modificação ou data de criação; prima de novo para inverter a ordem |
+| ⇧⌘K | Mostra ou oculta a contagem de palavras; com texto selecionado, conta apenas a seleção |
+| ⌥⇧⌘K | Mostra ou oculta a contagem de caracteres (com espaços, sem quebras de linha) |
 | ⌥⌘P | Mostra ou oculta a pré-visualização das notas na lista |
 
 ## Em qualquer lado
